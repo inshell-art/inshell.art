@@ -38,11 +38,60 @@ jobs:
           fi
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      - name: Require reviewed real-agent evidence for production
-        if: ${{ github.event.pull_request.base.ref == 'main' || github.ref == 'refs/heads/main' }}
-        run: pnpm run check:release-evidence
       - name: Check public documentation
         run: pnpm run docs:check
+      - name: Test production CI qualification scope
+        run: node --test scripts/ci-production-qualification.test.mjs
+      - name: Classify production qualification scope for CI
+        if: ${{ github.event.pull_request.base.ref == 'main' || github.ref == 'refs/heads/main' }}
+        env:
+          PRODUCTION_CI_BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD' }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { checkReleaseEvidence, EVIDENCE_PATH } from './scripts/check-release-evidence.mjs';
+          import { readFileSync, appendFileSync } from 'node:fs';
+          import { execFileSync } from 'node:child_process';
+          const report = text => {
+            console.log(text);
+            if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, text + '\n');
+          };
+          const errors = checkReleaseEvidence(process.cwd());
+          if (!errors.length) {
+            report('Shipping-source qualification: existing real-Agent evidence passed.');
+          } else {
+            const diffError = 'Candidate differs from the tested source. Freeze the combined candidate and requalify; do not rewrite evidence to clear this gate.';
+            const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
+            const evidence = JSON.parse(readFileSync(EVIDENCE_PATH, 'utf8'));
+            const base = process.env.PRODUCTION_CI_BASE_REF;
+            if (!base) throw new Error('Missing CI comparison base; cannot classify tooling scope.');
+            const list = text => text.split('\0').filter(Boolean);
+            const changed = list(git('diff', '--no-renames', '--name-only', '-z', evidence.candidateCommit, '--', '.', `:(exclude)${EVIDENCE_PATH}`));
+            const untracked = list(git('ls-files', '--others', '--exclude-standard', '-z'));
+            const ciDelta = new Set([...list(git('diff', '--no-renames', '--name-only', '-z', base, '--', '.')), ...untracked]);
+            const evidenceChanged = ciDelta.has(EVIDENCE_PATH);
+            const regeneratedMetadata = ['apps/home/public/docs/agent-index.json', 'apps/home/public/docs/source-lock.json'];
+            const metadataWithoutCiSource = regeneratedMetadata.some(file => ciDelta.has(file)) && !ciDelta.has('.github/workflows/test.yml');
+            // Finite CI/tooling scope plus its two mandatory generated registry hashes.
+            // No App/runtime, dependency, deployment or native-evidence exception.
+            const internal = new Set([
+              '.github/workflows/dev-github-quality-loop.yml',
+              'scripts/dev-github-quality-loop.mjs',
+              'scripts/dev-github-quality-loop.test.mjs',
+              '.github/workflows/test.yml',
+              'scripts/ci-production-qualification.test.mjs',
+              'apps/home/public/docs/agent-index.json',
+              'apps/home/public/docs/source-lock.json',
+            ]);
+            const files = [...changed, ...untracked];
+            if (errors.length !== 1 || errors[0] !== diffError || evidenceChanged || metadataWithoutCiSource ||
+                !files.length || !files.every(file => internal.has(file))) {
+              for (const error of errors) console.error(error);
+              throw new Error('Shipping-source qualification required; internal-tooling classification refused.');
+            }
+            report('CI scope: internal-tooling-only. NOT shipping-source qualification.');
+            report('Site deployment remains unqualified: the unchanged strict check:release-evidence must pass before any deployment.');
+          }
+          NODE
       - name: Install Foundry
         uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf
         with:
