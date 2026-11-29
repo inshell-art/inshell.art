@@ -28,6 +28,7 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --branch main
       - name: Publish DEV quality status
+        if: ${{ always() }}
         uses: actions/upload-artifact@v7
         with:
           name: dev-github-quality-status
