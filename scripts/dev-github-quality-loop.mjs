@@ -18,7 +18,7 @@ const MAX_BUFFER = 20 * 1024 * 1024;
 const CONTRACT = "dev-github-quality-loop-contract";
 const CONTRACT_VERSION = 1;
 
-const checked = ["actions", "dependabot", "code_scanning", "secret_scanning"];
+const checked = ["github_branch_head", "actions", "dependabot", "code_scanning", "secret_scanning"];
 const opsAlertMapping = {
   blocked: "dev.github_quality.blocked",
   stale: "dev.github_quality.stale",
@@ -103,7 +103,10 @@ const compactError = (error) => {
   };
 };
 
-const ghApi = async (endpoint) => {
+const recordArray = (data) => Array.isArray(data) && data.every((entry) =>
+  entry !== null && typeof entry === "object" && !Array.isArray(entry));
+
+const ghApi = async (endpoint, validResponse) => {
   try {
     const { stdout } = await execFileAsync("gh", ["api", endpoint], {
       env: {
@@ -112,10 +115,17 @@ const ghApi = async (endpoint) => {
       },
       maxBuffer: MAX_BUFFER,
     });
-    return {
-      ok: true,
-      data: stdout.trim() ? JSON.parse(stdout) : null,
-    };
+    let data;
+    try {
+      data = JSON.parse(stdout);
+    } catch {
+      // Do not retain response-body excerpts (especially from security APIs).
+      throw new Error("GitHub API response was not valid JSON.");
+    }
+    if (!validResponse(data)) {
+      throw new Error("GitHub API response did not match the required shape.");
+    }
+    return { ok: true, data };
   } catch (error) {
     return {
       ok: false,
@@ -178,7 +188,8 @@ export const latestWorkflowRuns = (workflowRuns) => {
 };
 
 const inspectBranchHead = async ({ repo, branch }) => {
-  const response = await ghApi(`repos/${repo}/branches/${encodeURIComponent(branch)}`);
+  const response = await ghApi(`repos/${repo}/branches/${encodeURIComponent(branch)}`,
+    (data) => typeof data?.commit?.sha === "string" && data.commit.sha.trim().length > 0);
   if (!response.ok) {
     return {
       sha: null,
@@ -211,7 +222,7 @@ const inspectBranchHead = async ({ repo, branch }) => {
 const inspectActions = async ({ repo, branch, maxActionRuns, branchHeadSha }) => {
   const endpoint =
     `repos/${repo}/actions/runs?branch=${encodeURIComponent(branch)}&status=completed&per_page=${maxActionRuns}`;
-  const response = await ghApi(endpoint);
+  const response = await ghApi(endpoint, (data) => recordArray(data?.workflow_runs));
   if (!response.ok) {
     return {
       issues: [],
@@ -269,7 +280,7 @@ const inspectActions = async ({ repo, branch, maxActionRuns, branchHeadSha }) =>
 };
 
 const inspectDependabot = async ({ repo }) => {
-  const response = await ghApi(`repos/${repo}/dependabot/alerts?state=open&per_page=100`);
+  const response = await ghApi(`repos/${repo}/dependabot/alerts?state=open&per_page=100`, recordArray);
   if (!response.ok) {
     return {
       issues: [],
@@ -300,7 +311,7 @@ const inspectDependabot = async ({ repo }) => {
 };
 
 const inspectCodeScanning = async ({ repo }) => {
-  const response = await ghApi(`repos/${repo}/code-scanning/alerts?state=open&per_page=100`);
+  const response = await ghApi(`repos/${repo}/code-scanning/alerts?state=open&per_page=100`, recordArray);
   if (!response.ok) {
     return {
       issues: [],
@@ -330,7 +341,7 @@ const inspectCodeScanning = async ({ repo }) => {
 };
 
 const inspectSecretScanning = async ({ repo }) => {
-  const response = await ghApi(`repos/${repo}/secret-scanning/alerts?state=open&per_page=100`);
+  const response = await ghApi(`repos/${repo}/secret-scanning/alerts?state=open&per_page=100`, recordArray);
   if (!response.ok) {
     return {
       issues: [],
@@ -530,6 +541,9 @@ const main = async () => {
     for (const entry of readErrors) {
       console.log(`- read error ${entry.kind}: ${entry.summary}`);
     }
+    // Status and run note must exist before the job fails. Open findings alone
+    // remain a separate blocked status, not evidence of reader/auth failure.
+    process.exitCode = 1;
   }
 };
 
