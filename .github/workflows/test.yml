@@ -43,6 +43,7 @@ jobs:
       - name: Test production CI qualification scope
         run: node --test scripts/ci-production-qualification.test.mjs
       - name: Classify production qualification scope for CI
+        id: production_scope
         if: ${{ github.event.pull_request.base.ref == 'main' || github.ref == 'refs/heads/main' }}
         env:
           PRODUCTION_CI_BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD' }}
@@ -55,9 +56,13 @@ jobs:
             console.log(text);
             if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, text + '\n');
           };
+          const scope = value => {
+            if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `scope=${value}\n`);
+          };
           const errors = checkReleaseEvidence(process.cwd());
           if (!errors.length) {
             report('Shipping-source qualification: existing real-Agent evidence passed.');
+            scope('shipping-qualified');
           } else {
             const diffError = 'Candidate differs from the tested source. Freeze the combined candidate and requalify; do not rewrite evidence to clear this gate.';
             const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
@@ -90,8 +95,12 @@ jobs:
             }
             report('CI scope: internal-tooling-only. NOT shipping-source qualification.');
             report('Site deployment remains unqualified: the unchanged strict check:release-evidence must pass before any deployment.');
+            scope('internal-tooling-only');
           }
           NODE
+      - name: Require reviewed real-agent evidence for shipping CI
+        if: ${{ (github.event.pull_request.base.ref == 'main' || github.ref == 'refs/heads/main') && steps.production_scope.outputs.scope != 'internal-tooling-only' }}
+        run: pnpm run check:release-evidence
       - name: Install Foundry
         uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf
         with:

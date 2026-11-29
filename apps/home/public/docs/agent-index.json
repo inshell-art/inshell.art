@@ -19,7 +19,7 @@
     "schemaUrl": "/docs/source-lock.schema.json",
     "canonicalSchemaUrl": "https://inshell.art/docs/source-lock.schema.json",
     "mediaType": "application/json",
-    "sha256": "9cd5ac7ccfd1ee148d6c4edbb954edf4eb635da3afcda9686e182f09bf1a8548",
+    "sha256": "485556fbda400d83638fd254f02a35c85da1671f6cd8ed53a678ff912c980307",
     "check": "pnpm docs:check",
     "upstreamCheck": "pnpm check:upstream-releases"
   },

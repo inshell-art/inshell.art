@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdtempSync, readFileSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync, execFileSync } from 'node:child_process';
@@ -38,18 +38,21 @@ function fixture({ files = quality, untracked = [], errors = [diffError], eviden
     const renameStatus = rename ? git('diff', '--find-renames', '--name-status', source, '--', '.', ':(exclude)release-evidence/thought-canaries.json') : null;
     const result = spawnSync(process.execPath, ['--input-type=module', '-e', code], { cwd: dir, encoding: 'utf8', timeout: 15000,
       env: { PATH: process.env.PATH, HOME: process.env.HOME, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', CI_SCOPE_FIXTURE_ERRORS: JSON.stringify(errors),
+        GITHUB_OUTPUT: path.join(dir, '.git', 'scope-output'),
         ...(missingBase ? {} : { PRODUCTION_CI_BASE_REF: base }) } });
     assert.equal(result.error, undefined);
-    return Object.assign(result, { renameStatus });
+    return Object.assign(result, { renameStatus, outputs: existsSync(path.join(dir, '.git', 'scope-output')) ? readFileSync(path.join(dir, '.git', 'scope-output'), 'utf8') : '' });
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
 test('existing valid shipping evidence retains the ordinary qualification path', () => {
   const r = fixture({ files: [], errors: [] });
   assert.equal(r.status, 0); assert.match(r.stdout, /existing real-Agent evidence passed/);
+  assert.equal(r.outputs, 'scope=shipping-qualified\n');
 });
 test('the exact three quality-tool changes are CI-only, never shipping qualification', () => {
   const r = fixture(); assert.equal(r.status, 0); assert.match(r.stdout, /NOT shipping-source qualification/);
+  assert.equal(r.outputs, 'scope=internal-tooling-only\n');
 });
 test('the reviewed CI classifier and its own test can be checked without changing shipping evidence', () => {
   const r = fixture({ files: [...quality, '.github/workflows/test.yml', 'scripts/ci-production-qualification.test.mjs',
@@ -87,5 +90,8 @@ test('deployment gates remain strict and the required build still runs normal ch
   assert.match(workflow, /run: node --test scripts\/ci-production-qualification.test.mjs/);
   assert.match(workflow, /run: pnpm run build:home/); assert.match(workflow, /run: pnpm run build:thought/);
   assert(workflow.indexOf('run: pnpm run docs:check') < workflow.indexOf('- name: Classify production qualification scope for CI'));
+  assert.match(block, /id: production_scope/);
+  assert.match(block, /steps\.production_scope\.outputs\.scope != 'internal-tooling-only'/);
+  assert.match(block, /run: pnpm run check:release-evidence/);
   assert.doesNotMatch(block, /continue-on-error|\|\| true/);
 });
