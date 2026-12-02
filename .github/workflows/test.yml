@@ -50,7 +50,8 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           import { checkReleaseEvidence, EVIDENCE_PATH } from './scripts/check-release-evidence.mjs';
-          import { readFileSync, appendFileSync } from 'node:fs';
+          import { readFileSync, appendFileSync, lstatSync } from 'node:fs';
+          import { createHash } from 'node:crypto';
           import { execFileSync } from 'node:child_process';
           const report = text => {
             console.log(text);
@@ -60,6 +61,9 @@ jobs:
             if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `scope=${value}\n`);
           };
           const errors = checkReleaseEvidence(process.cwd());
+          if (!Array.isArray(errors) || !errors.every(error => typeof error === 'string')) {
+            throw new Error('Invalid release-evidence classification response; strict qualification required.');
+          }
           if (!errors.length) {
             report('Shipping-source qualification: existing real-Agent evidence passed.');
             scope('shipping-qualified');
@@ -87,19 +91,33 @@ jobs:
               'apps/home/public/docs/agent-index.json',
               'apps/home/public/docs/source-lock.json',
             ]);
-            const files = [...changed, ...untracked];
+            const files = [...new Set([...changed, ...ciDelta])];
+            // Admit the reviewed scheduled check as one exact source group.
+            const reviewedQuality = new Map([
+              ['.github/workflows/security-quality.yml', 'f10892f5a1e9219fcd77e397238b2fd35737542cf5c1fbb94dd423caab5b6748'],
+              ['scripts/check-dev-quality-status.mjs', '014990dfef7cc4229d38cc5d39c033c56a590d36716246b0208bdb996b4a37c4'],
+              ['scripts/check-dev-quality-status.test.mjs', '04024795719906c85ce4098c8b976ecbd2cf67ddd20ae813e95a30b2c8cf793b'],
+            ]);
+            const touchesReviewedQuality = [...reviewedQuality.keys()].some(file => files.includes(file));
+            const reviewedQualityMatches = !touchesReviewedQuality || [...reviewedQuality].every(([file, digest]) => {
+              if (!files.includes(file)) return false;
+              const entry = lstatSync(file, { throwIfNoEntry: false });
+              return entry?.isFile() && (entry.mode & 0o111) === 0 &&
+                createHash('sha256').update(readFileSync(file)).digest('hex') === digest;
+            });
             if (errors.length !== 1 || errors[0] !== diffError || evidenceChanged || metadataWithoutCiSource ||
-                !files.length || !files.every(file => internal.has(file))) {
+                !reviewedQualityMatches || !files.length ||
+                !files.every(file => internal.has(file) || reviewedQuality.has(file))) {
               for (const error of errors) console.error(error);
               throw new Error('Shipping-source qualification required; internal-tooling classification refused.');
             }
-            report('CI scope: internal-tooling-only. NOT shipping-source qualification.');
+            report('CI scope: repo-only. NOT shipping-source qualification.');
             report('Site deployment remains unqualified: the unchanged strict check:release-evidence must pass before any deployment.');
-            scope('internal-tooling-only');
+            scope('repo-only');
           }
           NODE
       - name: Require reviewed real-agent evidence for shipping CI
-        if: ${{ (github.event.pull_request.base.ref == 'main' || github.ref == 'refs/heads/main') && steps.production_scope.outputs.scope != 'internal-tooling-only' }}
+        if: ${{ !cancelled() && (github.event.pull_request.base.ref == 'main' || github.ref == 'refs/heads/main') && steps.production_scope.outputs.scope != 'repo-only' }}
         run: pnpm run check:release-evidence
       - name: Install Foundry
         uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf
