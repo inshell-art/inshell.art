@@ -11,7 +11,7 @@
     "check": "pnpm docs:check",
     "upstreamCheck": "pnpm check:upstream-releases"
   },
-  "sourceTreeSha256": "cf9971d121b3bcb5d9e5887ec3af8bf3c531bf68d290226ecab13d029cfc08e5",
+  "sourceTreeSha256": "cb0d1c353b90854641a20c5b5f17f9497732b376d2e898533ec1390543ef7d0e",
   "groups": [
     {
       "id": "public-docs",
@@ -72,7 +72,7 @@
       "title": "Home, $PATH, Pulse, WILL, and shared docs runtime",
       "owner": "inshell.art Home App",
       "reason": "Public copy, interaction, route, gallery, detail, pricing, and visualization behavior.",
-      "groupSha256": "ed60f73fbdde3cffff1b998b414c3b4c6e14608cdda27556082db0e5502e53cf",
+      "groupSha256": "fcd3050c0e55319059d2558d4a7b7421e27d5bb4d63a44c1ac23eeb94d4883ed",
       "files": [
         {
           "path": "apps/home/index.html",
@@ -81,8 +81,8 @@
         },
         {
           "path": "apps/home/package.json",
-          "byteLength": 3206,
-          "sha256": "6c9960bbd271c527e21e405bbaaccfe9d7adae3a22d620b205fbefaccf459a17"
+          "byteLength": 3205,
+          "sha256": "2283ce83c28fb489978ca385d87e7ac52071b530785bb43a97a1da9d32521fde"
         },
         {
           "path": "apps/home/src/App.tsx",
@@ -495,7 +495,7 @@
       "title": "Documentation gates",
       "owner": "inshell.art repository automation",
       "reason": "Public package commands, local hooks, and upstream freshness enforcement.",
-      "groupSha256": "947e66c9a941600203426dcbfb1e2629ae9a5860de9e35a8d722d7a072c72c9d",
+      "groupSha256": "3684d2ee50220bd07c1e43e6340912cda0c4593aa68427bd8c54b8ef95192619",
       "files": [
         {
           "path": ".github/workflows/deploy-pages.yml",
@@ -524,8 +524,8 @@
         },
         {
           "path": "package.json",
-          "byteLength": 12448,
-          "sha256": "1855f1d54001615fecc8c4c9879cd98b3de730ce1eb35a18576004914dd38485"
+          "byteLength": 12449,
+          "sha256": "1b7d18f6fedb4b50ca8529f87f0425e6b783eb88fef46c7d4695fbb10d79ebb5"
         },
         {
           "path": "scripts/check-dependency-security.mjs",
@@ -964,7 +964,7 @@
       "title": "THOUGHT App runtime",
       "owner": "THOUGHT App",
       "reason": "Public THOUGHT creation, Agent transport, preview, provenance, rendering, and mint behavior.",
-      "groupSha256": "b0451903acc909a77ad2b34b028f15e2a9c71e0af5690553a5a17305ec08f0ab",
+      "groupSha256": "1e5f785625586a928979fe2cafb82465aa8dc924bac19f1b74838955d44c0996",
       "files": [
         {
           "path": "apps/thought/index.html",
@@ -974,7 +974,7 @@
         {
           "path": "apps/thought/package.json",
           "byteLength": 1345,
-          "sha256": "75f2fa7d20e3c6e464b0b6e282e865348a36d7b7eefd2b33d0588ec65db37682"
+          "sha256": "729b0f760dd55f76bc7aa92d77e3e6271b4d6f8e9845e4f3f96b508307ab73ac"
         },
         {
           "path": "apps/thought/production/README.md",
