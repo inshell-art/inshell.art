@@ -14,7 +14,7 @@ function packageRoot(prefix, name) {
   assert.equal(matches.length, 1, `Review changed package topology: ${prefix}`);
   return join(store, matches[0], "node_modules", name);
 }
-const wc = packageRoot("@walletconnect+ethereum-provider@2.26.0_", "@walletconnect/ethereum-provider");
+const wc = packageRoot("@walletconnect+ethereum-provider@2.26.1_", "@walletconnect/ethereum-provider");
 const appkit = packageRoot("@reown+appkit@1.8.19_", "@reown/appkit");
 const read = file => readFileSync(file, "utf8");
 
