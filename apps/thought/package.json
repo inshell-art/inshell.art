@@ -22,11 +22,11 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "surface-shell": "https://codeload.github.com/inshell-art/surface-shell/tar.gz/fbb3039416b3e01a24545aa4e9dada3399762550",
-    "vite": "8.3.6"
+    "vite": "8.4.0"
   },
   "devDependencies": {
-    "@types/node": "^24.2.0",
-    "@types/react": "^19.3.0",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react-swc": "^3.10.2",
     "typescript": "^5.8.3",
