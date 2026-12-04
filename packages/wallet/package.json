@@ -10,10 +10,10 @@
   "dependencies": {
     "@inshell/contracts": "workspace:*",
     "@inshell/ethereum": "workspace:*",
-    "@walletconnect/ethereum-provider": "^2.26.0",
+    "@walletconnect/ethereum-provider": "^2.26.1",
     "react": "19.3.1"
   },
   "devDependencies": {
-    "@types/react": "^19.3.0"
+    "@types/react": "^19.3.3"
   }
 }
