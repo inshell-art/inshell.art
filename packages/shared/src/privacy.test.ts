@@ -92,50 +92,18 @@ test("retired compatibility client cannot touch provided objects", () => {
   assert.equal(installInshellAnonymousAnalytics(forbidden), false);
   assert.equal(trackInshellAnonymousAnalytics({ eventType: "pageview" }), false);
 });
-test("no GA4 or legacy installer in current entries; quiet Privacy, no auto-open panel", () => {
+test("public entries contain no measurement controls and keep guarded startup separate", () => {
   const root = new URL("../../../", import.meta.url);
   for (const file of ["apps/home/src/main.tsx", "apps/thought/scripts/plain-return-entry.ts"]) {
-    assert.doesNotMatch(readFileSync(new URL(file, root), "utf8"), /installInshellAnonymousAnalytics|mountGa4Choice|ga4-ui/);
+    assert.doesNotMatch(readFileSync(new URL(file, root), "utf8"), /installInshellAnonymousAnalytics|mountGa4Choice|ga4-ui|mountPrivacyInformation|privacy-ui|privacy\.css/);
   }
   // The integrity-pinned legacy main keeps its import/call, but the imported
   // shared compatibility function is inert (covered above), not a collector.
   assert.doesNotMatch(readFileSync(new URL("apps/thought/src/main.ts", root), "utf8"), /mountGa4Choice|ga4-ui/);
   for (const file of ["ga4.ts", "ga4-ui.ts", "ga4.css"]) assert.equal(existsSync(new URL(file, import.meta.url)), false);
-  const ui = readFileSync(new URL("privacy-ui.ts", import.meta.url), "utf8");
-  assert.match(ui, /createElement\("details"\)/);
-  assert.doesNotMatch(ui, /\.open\s*=|localStorage\.clear|removeItem|location\.reload|document\.cookie|Allow Google/);
-  assert.doesNotMatch(readFileSync(new URL("privacy.css", import.meta.url), "utf8"), /position:\s*(fixed|absolute)/);
-});
-test("quiet Privacy opens only by visitor action and only persists the exclusion key", () => {
-  // An offline DOM stub, not a browser collection test. No network capability.
-  type Element = { tag: string; id?: string; textContent?: string; disabled?: boolean;
-    children: Element[]; events: Record<string, () => void>; append: (...children: Element[]) => void;
-    setAttribute: () => void; addEventListener: (event: string, handler: () => void) => void };
-  function element(tag: string): Element {
-    return { tag, children: [], events: {}, append(...children) { this.children.push(...children); },
-      setAttribute() {}, addEventListener(event, handler) { this.events[event] = handler; } };
-  }
-  const body = element("body");
-  const values = new Map([["saved-work", "keep"], [ANALYTICS_EXCLUSION_KEY, "1"]]);
-  const listeners: Record<string, () => void> = {};
-  const source = readFileSync(new URL("privacy-ui.ts", import.meta.url), "utf8")
-    .replace(/^import .*;\n/gm, "").replace("export function", "function");
-  const code = stripTypeScriptTypes(source) + "\nmountPrivacyInformation();mountPrivacyInformation();";
-  runInNewContext(code, { browserExclusion, setBrowserExclusion, measurementLoaded: () => false, withdrawMeasurement: () => {},
-    document: { body, createElement: element, getElementById: (id: string) => body.children.find(child => child.id === id) },
-    window: { localStorage: { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => values.set(key, value) },
-      addEventListener: (event: string, handler: () => void) => { listeners[event] = handler; } } });
-  assert.equal(body.children.length, 1);
-  const panel = body.children[0];
-  assert.equal(panel.tag, "details"); assert.equal("open" in panel, false);
-  const button = panel.children.find(child => child.tag === "button")!;
-  assert.equal(button.textContent, "Remove browser exclusion");
-  button.events.click();
-  assert.equal(values.get(ANALYTICS_EXCLUSION_KEY), "0");
-  assert.equal(button.textContent, "Exclude this browser");
-  values.set(ANALYTICS_EXCLUSION_KEY, "1"); listeners.storage();
-  assert.equal(button.textContent, "Remove browser exclusion");
-  assert.equal(values.get("saved-work"), "keep"); assert.equal(values.size, 2);
+  for (const file of ["privacy-ui.ts", "privacy.css"]) assert.equal(existsSync(new URL(file, import.meta.url)), false);
+  assert.match(readFileSync(new URL("apps/home/src/main.tsx", root), "utf8"), /maybeInstallCloudflareWebAnalytics\(\{ env: runtimeEnv \}\)/);
+  assert.doesNotMatch(readFileSync(new URL("apps/thought/scripts/plain-return-entry.ts", root), "utf8"), /installQualifiedMeasurement|maybeInstallCloudflareWebAnalytics/);
 });
 
 type OfflineElement = {
@@ -162,12 +130,14 @@ function offlineMeasurement(options: {
   const body = element("body");
   const head = element("head");
   if (options.existingReferrer) head.children.push({ ...element("meta"), name: "referrer", content: "no-referrer" });
-  const values = new Map([["saved-work", "keep-work"], ["auth", "keep-auth"]]);
+  const values = new Map([["saved-work", "keep-work"], ["auth", "keep-auth"],
+    ["reading", "keep-reading"], ["scenario", "keep-scenario"], ["unrelated", "keep-unrelated"]]);
   if (options.excluded !== undefined) values.set(ANALYTICS_EXCLUSION_KEY, options.excluded);
-  const state = { unreadable: options.storageUnavailable ?? false, failWrite: false, ignoreWrite: false, reloads: 0 };
+  const state = { unreadable: options.storageUnavailable ?? false, failWrite: false, ignoreWrite: false, reloads: 0, writes: 0 };
   const storage = {
     getItem(key: string) { if (state.unreadable) throw Error("storage denied"); return values.get(key) ?? null; },
     setItem(key: string, value: string) {
+      state.writes++;
       if (state.failWrite) throw Error("storage quota");
       if (!state.ignoreWrite) values.set(key, value);
     },
@@ -193,13 +163,12 @@ function offlineMeasurement(options: {
     navigator: { webdriver: options.webdriver ?? false, userAgent: options.userAgent ?? "Mozilla/5.0 Chrome/142.0.0.0 Safari/537.36" },
     addEventListener(event: string, handler: (event: { key?: string | null }) => void) { (listeners[event] ??= []).push(handler); } };
   const source = readFileSync(new URL("privacy.ts", import.meta.url), "utf8").replace(/^export /gm, "");
-  const ui = readFileSync(new URL("privacy-ui.ts", import.meta.url), "utf8").replace(/^import .*;\n/gm, "").replace(/^export /gm, "");
-  const api = runInNewContext(stripTypeScriptTypes(source + "\n" + ui) +
-    "\n({install:installQualifiedMeasurement,loaded:measurementLoaded,withdraw:withdrawMeasurement,mount:mountPrivacyInformation})",
+  const api = runInNewContext(stripTypeScriptTypes(source) +
+    "\n({install:installQualifiedMeasurement,loaded:measurementLoaded,withdraw:withdrawMeasurement})",
   { URL, document, window }) as {
-    install: (env: Record<string, unknown>) => boolean; loaded: () => boolean; withdraw: () => void; mount: () => void;
+    install: (env: Record<string, unknown>) => boolean; loaded: () => boolean; withdraw: () => void;
   };
-  return { api, document, head, body, state, values, location, appends,
+  return { api, document, head, body, state, values, storage, location, appends,
     emit(event: string, value: { key?: string | null } = {}) { for (const handler of listeners[event] ?? []) handler(value); } };
 }
 
@@ -219,7 +188,10 @@ test("qualified Home installs one module after origin-only behavior, never inlin
   assert.deepEqual(JSON.parse(script.dataset.cfBeacon), { token: "2".repeat(32), spa: false });
   assert.equal(fixture.api.install(qualifiedEnv), false);
   assert.equal(fixture.head.children.filter(child => child.tag === "script").length, 1);
-  assert.deepEqual([...fixture.values], [["saved-work", "keep-work"], ["auth", "keep-auth"]]);
+  assert.deepEqual([...fixture.values], [["saved-work", "keep-work"], ["auth", "keep-auth"],
+    ["reading", "keep-reading"], ["scenario", "keep-scenario"], ["unrelated", "keep-unrelated"]]);
+  assert.equal(fixture.body.children.length, 0);
+  assert.equal(fixture.state.writes, 0);
 });
 
 test("a qualified Home updates the existing referrer meta without duplicating it", () => {
@@ -307,48 +279,64 @@ test("hash, history and bfcache rechecks withdraw unsafe loaded documents", () =
   }
 });
 
-test("quiet Privacy discloses loaded Home withdrawal and preserves functional storage", () => {
+test("private preference changes preserve functional data and existing document lifecycle", () => {
   const fixture = offlineMeasurement();
   assert.equal(fixture.api.install(qualifiedEnv), true);
-  fixture.api.mount(); fixture.api.mount();
-  assert.equal(fixture.body.children.length, 1);
-  const panel = fixture.body.children[0];
-  assert.equal("open" in panel, false);
-  assert.match(panel.children[1].textContent!, /Home page only.*final public-page send may occur/);
-  const button = panel.children.find(child => child.tag === "button")!;
-  button.events.click();
+  assert.equal(fixture.body.children.length, 0);
+  assert.equal(setBrowserExclusion(fixture.storage, true), true);
   assert.equal(fixture.values.get(ANALYTICS_EXCLUSION_KEY), "1");
+  // Same-document writes do not automatically dispatch storage events.
+  assert.equal(fixture.state.reloads, 0);
+  fixture.emit("storage", { key: ANALYTICS_EXCLUSION_KEY });
   assert.equal(fixture.state.reloads, 1);
   assert.equal(fixture.values.get("saved-work"), "keep-work");
   assert.equal(fixture.values.get("auth"), "keep-auth");
 });
 
-test("removing exclusion never installs a SDK in the already open document", () => {
+test("private removal of exclusion never installs a SDK in the already open document", () => {
   const fixture = offlineMeasurement({ excluded: "1" });
   assert.equal(fixture.api.install(qualifiedEnv), false);
-  fixture.api.mount();
-  const panel = fixture.body.children[0];
-  const button = panel.children.find(child => child.tag === "button")!;
-  assert.equal(button.textContent, "Remove browser exclusion");
-  button.events.click();
+  assert.equal(setBrowserExclusion(fixture.storage, false), true);
   assert.equal(fixture.values.get(ANALYTICS_EXCLUSION_KEY), "0");
   assert.equal(fixture.api.loaded(), false);
   assert.equal(fixture.appends.length, 0);
   assert.equal(fixture.state.reloads, 0);
-  assert.match(panel.children[3].textContent!, /Removing an exclusion does not start measurement on this page/);
+  assert.equal(fixture.body.children.length, 0);
 });
 
-test("failed preference writes or readback withdraw a loaded SDK without clearing data", () => {
+test("private failed preference writes/readback are not reported as exclusion", () => {
   for (const failure of ["failWrite", "ignoreWrite"] as const) {
     const fixture = offlineMeasurement();
     assert.equal(fixture.api.install(qualifiedEnv), true);
-    fixture.api.mount();
     fixture.state[failure] = true;
-    const panel = fixture.body.children[0];
-    panel.children.find(child => child.tag === "button")!.events.click();
-    assert.equal(fixture.state.reloads, 1, failure);
-    assert.match(panel.children[3].textContent!, /preference could not be saved/);
+    assert.equal(setBrowserExclusion(fixture.storage, true), false);
+    // No public handler exists to withdraw automatically on a private edit.
+    assert.equal(fixture.state.reloads, 0, failure);
+    assert.equal(fixture.values.has(ANALYTICS_EXCLUSION_KEY), false);
     assert.equal(fixture.values.get("saved-work"), "keep-work");
     assert.equal(fixture.values.get("auth"), "keep-auth");
+  }
+});
+
+test("startup preserves exact exclusions and never initializes, resets or clears storage", () => {
+  for (const excluded of [undefined, "0", "1", "", "true", "unexpected"]) {
+    const fixture = offlineMeasurement({ excluded });
+    const before = [...fixture.values];
+    assert.equal(fixture.api.install(qualifiedEnv), excluded === undefined || excluded === "0");
+    assert.deepEqual([...fixture.values], before);
+    assert.equal(fixture.state.writes, 0);
+    assert.equal(fixture.body.children.length, 0);
+  }
+});
+
+test("missing and zero preferences cannot bypass any other guard", () => {
+  for (const excluded of [undefined, "0"]) {
+    for (const options of [{ markers: ["off"] }, { webdriver: true }, { referrer: "https://external.example/" },
+      { href: "https://preview.inshell.art/" }, { href: "https://inshell.art/thought" }, { storageUnavailable: true }]) {
+      const fixture = offlineMeasurement({ ...options, excluded });
+      assert.equal(fixture.api.install(qualifiedEnv), false);
+      assert.equal(fixture.state.writes, 0);
+    }
+    assert.equal(offlineMeasurement({ excluded }).api.install({ ...qualifiedEnv, VITE_CLOUDFLARE_WEB_ANALYTICS_ENABLED: "false" }), false);
   }
 });

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile, mkdir, writeFile, stat } from "node:fs/promises";
+import { readFile, mkdir, writeFile, stat, readdir } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { resolve, extname, sep } from "node:path";
 import { chromium } from "@playwright/test";
@@ -12,6 +12,19 @@ import { onRequest } from "../functions/_middleware.ts";
 const root = resolve("dist/home");
 const out = resolve(process.env.PRIVACY_TEST_OUTPUT ?? "tmp/privacy-browser");
 await mkdir(out, { recursive: true });
+let artifactFiles = 0;
+async function checkPublicArtifacts(directory) {
+  for (const item of await readdir(directory, { withFileTypes: true })) {
+    const file = resolve(directory, item.name);
+    if (item.isDirectory()) await checkPublicArtifacts(file);
+    else if (/\.(?:js|css|html)$/.test(item.name)) {
+      assert.doesNotMatch(await readFile(file, "utf8"), /inshell-privacy|mountPrivacyInformation|Remove browser exclusion|Exclude this browser/);
+      artifactFiles++;
+    }
+  }
+}
+await checkPublicArtifacts(root);
+await checkPublicArtifacts(resolve("dist/thought"));
 assert.equal(execFileSync("/usr/libexec/PlistBuddy", ["-c", "Print :CFBundleIdentifier",
   "/Applications/Google Chrome.app/Contents/Info.plist"], { encoding: "utf8" }).trim(), "com.google.Chrome");
 const values = new Map();
@@ -60,34 +73,30 @@ try {
     await context.addInitScript(({ key, saved }) => {
       if (localStorage.getItem(key) === null) localStorage.setItem(key, saved);
       if (localStorage.getItem("auth-fixture") === null) localStorage.setItem("auth-fixture", "retained");
+      if (localStorage.getItem("reading-fixture") === null) localStorage.setItem("reading-fixture", "retained");
+      if (localStorage.getItem("scenario-fixture") === null) localStorage.setItem("scenario-fixture", "retained");
     }, { key: SAVED_KEY, saved });
     const page = await context.newPage();
     page.on("pageerror", error => errors.push({ label, message: error.message }));
     page.setDefaultTimeout(10000);
     for (const path of ["/", "/path", "/docs/wallet-local-data", "/thought"]) {
       await page.goto("https://inshell.art" + path);
-      const panel = page.locator("#inshell-privacy");
-      await panel.waitFor();
+      await page.locator(path === "/thought" ? "#thought-dock-prompt" : path.startsWith("/docs") ? ".docs-page" : path === "/path" ? ".path-page" : ".ecosystem-home").first().waitFor();
       assert.equal(await page.locator('meta[name="inshell-measurement-region"]').getAttribute("content"),
         label === "desktop" && path === "/" ? "eligible" : "off");
-      assert.equal(await panel.getAttribute("open"), null);
+      assert.equal(await page.locator("#inshell-privacy").count(), 0);
       assert.equal(await page.locator("#inshell-ga4-choice").count(), 0);
-      await panel.locator("summary").click();
-      await panel.getByRole("button", { name: "Exclude this browser", exact: true }).click();
-      assert.equal(await page.evaluate(() => localStorage.getItem("inshell.ga4.excluded.v1")), "1");
+      assert.equal(await page.getByRole("button", { name: /^(Exclude this browser|Remove browser exclusion|Include this browser)$/ }).count(), 0);
+      assert.equal(await page.evaluate(() => localStorage.getItem("inshell.ga4.excluded.v1")), null);
       assert.equal(await page.evaluate(key => localStorage.getItem(key), SAVED_KEY), saved);
       assert.equal(await page.evaluate(() => localStorage.getItem("auth-fixture")), "retained");
-      await panel.getByRole("button", { name: "Remove browser exclusion", exact: true }).click();
-      const metrics = await panel.evaluate(element => ({
+      const metrics = await page.evaluate(() => ({
         count: document.querySelectorAll("#inshell-privacy").length,
-        position: getComputedStyle(element).position,
-        width: element.getBoundingClientRect().width,
         documentWidth: document.documentElement.scrollWidth, viewport: innerWidth,
         scripts: [...document.scripts].map(script => script.src).filter(src => /google-analytics|googletagmanager|cloudflareinsights/.test(src)),
       }));
-      assert.equal(metrics.count, 1); assert.ok(!["fixed", "absolute"].includes(metrics.position));
+      assert.equal(metrics.count, 0);
       assert.ok(metrics.documentWidth <= metrics.viewport + 1); assert.equal(metrics.scripts.length, 0);
-      await panel.scrollIntoViewIfNeeded();
       const screenshot = `${out}/${label}-${path.replaceAll("/", "_") || "home"}.png`;
       await page.screenshot({ path: screenshot });
       checks.push({ label, path, metrics, screenshot });
@@ -104,22 +113,19 @@ try {
     await page.waitForFunction(() => document.querySelector("#thought-svg-preview")?.naturalWidth > 0);
     assert.equal(await page.evaluate(key => localStorage.getItem(key), SAVED_KEY), saved);
     assert.equal(await page.evaluate(() => localStorage.getItem("auth-fixture")), "retained");
+    assert.equal(await page.evaluate(() => localStorage.getItem("reading-fixture")), "retained");
+    assert.equal(await page.evaluate(() => localStorage.getItem("scenario-fixture")), "retained");
+    assert.equal(await page.evaluate(() => localStorage.getItem("inshell.ga4.excluded.v1")), null);
     await page.screenshot({ path: `${out}/${label}-work-loaded.png`, fullPage: true });
     checks.push({ label, test: "synthetic saved work loads before and after reload", status: "passed" });
-    // Required exclusion preference unreadable: controls fail closed, no popup.
-    await page.evaluate(() => {
-      Storage.prototype.getItem = () => { throw new DOMException("synthetic denial", "SecurityError"); };
-      dispatchEvent(new StorageEvent("storage"));
-    });
-    await page.locator("#inshell-privacy summary").click();
-    assert.equal(await page.locator("#inshell-privacy button").isDisabled(), true);
-    checks.push({ label, test: "unreadable storage fails closed", status: "passed" });
+    assert.equal(await page.locator("#inshell-privacy, #inshell-ga4-choice").count(), 0);
+    checks.push({ label, test: "no public controls or initialized preference; synthetic functional storage preserved", status: "passed" });
     await context.close();
   }
   assert.deepEqual(unexpected, []); assert.deepEqual(errors, []);
 } finally {
   await browser.close();
-  await writeFile(`${out}/REPORT.json`, JSON.stringify({ checks, unexpected, errors, requests,
+  await writeFile(`${out}/REPORT.json`, JSON.stringify({ artifactFiles, checks, unexpected, errors, requests,
     transport: "all requests intercepted; local assets and actual shell middleware with synthetic US/DE metadata, synthetic capabilities only, other API 404; no route.continue",
     actualVendorSends: 0, browserClosed: true }, null, 2) + "\n");
 }
