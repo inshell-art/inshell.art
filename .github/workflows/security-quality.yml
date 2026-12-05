@@ -11,6 +11,25 @@ permissions:
   security-events: read
 
 jobs:
+  # Independent of alert-digest: open findings must not suppress this check.
+  dev-quality-status-freshness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Use Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+      - name: Check newest main quality report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/check-dev-quality-status.mjs
   alert-digest:
     runs-on: ubuntu-latest
     steps:
