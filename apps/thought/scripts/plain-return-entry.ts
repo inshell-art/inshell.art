@@ -35,8 +35,6 @@ export function plainReturnEntryPlugin(root: string): Plugin {
       // the two conditional imports into one preload call and retain only the
       // legacy branch's CSS dependencies. HTML must load this for either path.
       return `import ${JSON.stringify(path.resolve(root, "src/plain-return/view.css"))};
-import { mountPrivacyInformation } from ${JSON.stringify(path.resolve(root, "../../packages/shared/src/privacy-ui.ts"))};
-mountPrivacyInformation();
 const u=new URL(location.href);const p=u.pathname.replace(/\\/+$/,"");
 if(p==="/thought"||p===""){
   import(${JSON.stringify(path.resolve(root, "src/plain-return/view.ts"))});
