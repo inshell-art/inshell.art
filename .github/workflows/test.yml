@@ -94,7 +94,7 @@ jobs:
             const files = [...new Set([...changed, ...ciDelta])];
             // Admit the reviewed scheduled check as one exact source group.
             const reviewedQuality = new Map([
-              ['.github/workflows/security-quality.yml', 'f10892f5a1e9219fcd77e397238b2fd35737542cf5c1fbb94dd423caab5b6748'],
+              ['.github/workflows/security-quality.yml', '023f20a4a805f6a22ab63ca89c7d1a51bb3627585b32f9bc55258ab771b403be'],
               ['scripts/check-dev-quality-status.mjs', '014990dfef7cc4229d38cc5d39c033c56a590d36716246b0208bdb996b4a37c4'],
               ['scripts/check-dev-quality-status.test.mjs', '04024795719906c85ce4098c8b976ecbd2cf67ddd20ae813e95a30b2c8cf793b'],
             ]);
