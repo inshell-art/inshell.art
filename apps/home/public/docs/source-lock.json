@@ -11,7 +11,7 @@
     "check": "pnpm docs:check",
     "upstreamCheck": "pnpm check:upstream-releases"
   },
-  "sourceTreeSha256": "cf9971d121b3bcb5d9e5887ec3af8bf3c531bf68d290226ecab13d029cfc08e5",
+  "sourceTreeSha256": "6eecec8981da91f7f68eafc17e99b2fdd1e13037160336c8f690991674f7535a",
   "groups": [
     {
       "id": "public-docs",
@@ -495,7 +495,7 @@
       "title": "Documentation gates",
       "owner": "inshell.art repository automation",
       "reason": "Public package commands, local hooks, and upstream freshness enforcement.",
-      "groupSha256": "947e66c9a941600203426dcbfb1e2629ae9a5860de9e35a8d722d7a072c72c9d",
+      "groupSha256": "b398051a4189e5b3df7a647639e13c9110f0a704c3a6f1de9bae4e161f8fab78",
       "files": [
         {
           "path": ".github/workflows/deploy-pages.yml",
@@ -510,7 +510,7 @@
         {
           "path": ".github/workflows/test.yml",
           "byteLength": 9661,
-          "sha256": "5e373221b04823cd852501c196232b780b7e01aa49470743ea6e2db7a241dfe6"
+          "sha256": "c7a8daf167edd86ab8bda4c7c3e3d774a92c66c638154d30ce99e8b090b4b81a"
         },
         {
           "path": ".husky/pre-commit",
