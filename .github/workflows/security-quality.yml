@@ -11,18 +11,58 @@ permissions:
   security-events: read
 
 jobs:
+  # Independent of alert-digest: open findings must not suppress this check.
+  dev-quality-status-freshness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Use Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+      - name: Check newest main quality report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/check-dev-quality-status.mjs
   alert-digest:
     runs-on: ubuntu-latest
     steps:
       - name: Summarize open GitHub security alerts
         env:
           GH_TOKEN: ${{ github.token }}
+          QUALITY_READ_TOKEN: ${{ secrets.DEV_GITHUB_QUALITY_TOKEN }}
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
 
+          builtin_reader="${GH_TOKEN:-}"
+          scoped_reader="${QUALITY_READ_TOKEN:-}"
+          unset GH_TOKEN QUALITY_READ_TOKEN
+          export -n builtin_reader scoped_reader
+
           summary="$RUNNER_TEMP/security-quality-summary.md"
           total=0
+          read_failures=0
+
+          # Slurp only after all pages succeed; emit only numeric alert IDs.
+          # Never print response bodies, secret values or raw transport errors.
+          filter='if type != "array" or length == 0 then error("invalid pages")
+            elif any(.[]; type != "array") then error("invalid page")
+            else [.[][]] as $alerts |
+              if any($alerts[]; type != "object" or .state != "open" or
+                (.number | type) != "number" or .number <= 0 or (.number | floor) != .number)
+              then error("invalid alert")
+              else [$alerts[].number] as $ids |
+                if ($ids | unique | length) != ($ids | length) then error("duplicate alert")
+                else $ids | map("#\(.)") | join("\n") end
+              end
+            end'
 
           {
             echo "# Security quality digest"
@@ -36,18 +76,33 @@ jobs:
           append_alerts() {
             local title="$1"
             local endpoint="$2"
-            local jq_filter="$3"
+            local reader="$3"
+            local link_path="$4"
             local raw count
 
-            if ! raw="$(gh api "$endpoint" --paginate --jq "$jq_filter" 2>/tmp/security-quality-gh-error)"; then
+            if [ -z "$reader" ]; then
+              read_failures=$((read_failures + 1))
               {
                 echo
                 echo "## $title"
                 echo
-                echo "Unable to read alerts:"
-                sed 's/^/- /' /tmp/security-quality-gh-error
+                echo "Read unavailable: required reader credential is missing."
               } >> "$summary"
-              echo "::warning::$title alerts could not be read"
+              echo "::error::$title alert read unavailable (missing reader)."
+              return
+            fi
+
+            # Only gh receives the selected reader; other children need neither.
+            if ! raw="$(GH_TOKEN="$reader" QUALITY_READ_TOKEN= gh api --hostname github.com "$endpoint" --method GET --paginate --slurp 2>/dev/null |
+              GH_TOKEN= QUALITY_READ_TOKEN= jq -er "$filter" 2>/dev/null)"; then
+              read_failures=$((read_failures + 1))
+              {
+                echo
+                echo "## $title"
+                echo
+                echo "Read incomplete: request, pagination or data validation failed."
+              } >> "$summary"
+              echo "::error::$title alert read incomplete."
               return
             fi
 
@@ -58,9 +113,12 @@ jobs:
               echo
               echo "## $title"
               echo
-              echo "Open alerts: $count"
+              echo "Read complete. Open alerts: $count"
               if [ "$count" -gt 0 ]; then
-                printf "%s\n" "$raw" | sed 's/^/- /'
+                while IFS= read -r alert; do
+                  printf -- '- [%s](https://github.com/%s/security/%s/%s)\n' \
+                    "$alert" "$REPO" "$link_path" "${alert#\#}"
+                done <<< "$raw"
               fi
             } >> "$summary"
           }
@@ -68,21 +126,32 @@ jobs:
           append_alerts \
             "Dependabot" \
             "repos/$REPO/dependabot/alerts?state=open&per_page=100" \
-            '.[] | "#\(.number) \(.security_advisory.severity): \(.dependency.package.name) - \(.security_advisory.summary) \(.html_url)"'
+            "$scoped_reader" "dependabot"
 
           append_alerts \
             "Code scanning" \
             "repos/$REPO/code-scanning/alerts?state=open&per_page=100" \
-            '.[] | "#\(.number) \(.rule.security_severity_level // .rule.severity // "unknown"): \(.rule.id) \(.html_url)"'
+            "$builtin_reader" "code-scanning"
 
           append_alerts \
             "Secret scanning" \
-            "repos/$REPO/secret-scanning/alerts?state=open&per_page=100" \
-            '.[] | "#\(.number) \(.secret_type_display_name // .secret_type) \(.html_url)"'
+            "repos/$REPO/secret-scanning/alerts?state=open&per_page=100&hide_secret=true" \
+            "$scoped_reader" "secret-scanning"
+
+          {
+            echo
+            echo "Read failures: $read_failures"
+            echo "Open alerts from complete reads: $total"
+          } >> "$summary"
 
           cat "$summary" >> "$GITHUB_STEP_SUMMARY"
 
+          if [ "$read_failures" -gt 0 ]; then
+            echo "::error::Incomplete GitHub security alert reads: $read_failures"
+          fi
           if [ "$total" -gt 0 ]; then
             echo "::error::Open GitHub security alerts: $total"
+          fi
+          if [ "$read_failures" -gt 0 ] || [ "$total" -gt 0 ]; then
             exit 1
           fi

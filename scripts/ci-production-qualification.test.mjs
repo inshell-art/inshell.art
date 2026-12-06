@@ -14,7 +14,7 @@ assert(code, 'exercise exact inline workflow code, not an independent copy');
 const diffError = 'Candidate differs from the tested source. Freeze the combined candidate and requalify; do not rewrite evidence to clear this gate.';
 const quality = ['.github/workflows/dev-github-quality-loop.yml', 'scripts/dev-github-quality-loop.mjs', 'scripts/dev-github-quality-loop.test.mjs'];
 const reviewedPins = [
-  ['.github/workflows/security-quality.yml', 'f10892f5a1e9219fcd77e397238b2fd35737542cf5c1fbb94dd423caab5b6748'],
+  ['.github/workflows/security-quality.yml', '023f20a4a805f6a22ab63ca89c7d1a51bb3627585b32f9bc55258ab771b403be'],
   ['scripts/check-dev-quality-status.mjs', '014990dfef7cc4229d38cc5d39c033c56a590d36716246b0208bdb996b4a37c4'],
   ['scripts/check-dev-quality-status.test.mjs', '04024795719906c85ce4098c8b976ecbd2cf67ddd20ae813e95a30b2c8cf793b'],
 ];
@@ -225,4 +225,170 @@ test('successful classifier with missing output file still cannot bypass the str
 });
 test('invalid classifier evidence responses emit no bypass classification', () => {
   for (const errors of [null, {}, ['unknown error']]) refused(fixture({ errors }));
+});
+
+// Exercise the real inline digest with inert readers and real local jq. No
+// network, real credentials, hosted workflow or notification is used by these.
+const digestWorkflow = readFileSync(new URL('../.github/workflows/security-quality.yml', import.meta.url), 'utf8');
+const digestBlock = digestWorkflow.split('  alert-digest:\n')[1];
+const digestScript = digestBlock.split('        run: |\n')[1].replace(/^          /gm, '');
+const jqExecutable = execFileSync('/bin/sh', ['-c', 'command -v jq'], { encoding: 'utf8' }).trim();
+const catExecutable = execFileSync('/bin/sh', ['-c', 'command -v cat'], { encoding: 'utf8' }).trim();
+
+function digestFixture(options = {}) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'inshell-digest-fixture-'));
+  try {
+    const gh = `#!${process.execPath}
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+const fixture = JSON.parse(process.env.FIXTURE_CASE);
+const endpoint = args[3] || '';
+const kind = endpoint.includes('/dependabot/') ? 'dependabot'
+  : endpoint.includes('/secret-scanning/') ? 'secret-scanning' : 'code-scanning';
+const scoped = kind !== 'code-scanning';
+const expectedReader = scoped ? 'fixture-scoped-reader' : 'fixture-builtin-reader';
+const routeMatches = process.env.GH_TOKEN === expectedReader;
+const cleared = !process.env.QUALITY_READ_TOKEN;
+const fixedArgumentsMatch = args.length === 8 && args[0] === 'api' &&
+  args[1] === '--hostname' && args[2] === 'github.com' &&
+  args[4] === '--method' && args[5] === 'GET' &&
+  args[6] === '--paginate' && args[7] === '--slurp';
+fs.appendFileSync(process.env.FIXTURE_CALLS, JSON.stringify({
+  kind, routeMatches, cleared, endpoint, args: args.filter(value => value !== endpoint),
+}) + '\\n');
+if (!routeMatches || !cleared || !fixedArgumentsMatch) process.exit(90);
+if (fixture.errors?.includes(kind)) {
+  console.error('FIXTURE_RAW_ERROR_DO_NOT_RENDER');
+  process.exit(1);
+}
+const pages = fixture.pages?.[kind] ?? [[]];
+process.stdout.write(JSON.stringify(pages));
+if (fixture.interrupted === kind) {
+  console.error('FIXTURE_RAW_PARTIAL_ERROR_DO_NOT_RENDER');
+  process.exit(1);
+}
+`;
+    writeFileSync(path.join(dir, 'gh'), gh, { mode: 0o700 });
+    writeFileSync(path.join(dir, 'jq'), `#!${process.execPath}
+const fs = require('node:fs');
+const { spawnSync } = require('node:child_process');
+const cleared = !process.env.GH_TOKEN && !process.env.QUALITY_READ_TOKEN;
+fs.appendFileSync(process.env.FIXTURE_JQ_CALLS, JSON.stringify({ cleared }) + '\\n');
+if (!cleared) process.exit(91);
+const result = spawnSync(process.env.FIXTURE_JQ, process.argv.slice(2), {
+  input: fs.readFileSync(0), encoding: 'buffer',
+});
+if (result.stdout) process.stdout.write(result.stdout);
+if (result.stderr) process.stderr.write(result.stderr);
+process.exit(result.status ?? 1);
+`, { mode: 0o700 });
+    writeFileSync(path.join(dir, 'cat'), `#!${process.execPath}
+const fs = require('node:fs');
+const { spawnSync } = require('node:child_process');
+const cleared = !process.env.GH_TOKEN && !process.env.QUALITY_READ_TOKEN &&
+  !process.env.builtin_reader && !process.env.scoped_reader;
+fs.appendFileSync(process.env.FIXTURE_CAT_CALLS, JSON.stringify({ cleared }) + '\\n');
+if (!cleared) process.exit(92);
+const result = spawnSync(process.env.FIXTURE_CAT, process.argv.slice(2), {
+  stdio: ['inherit', 'pipe', 'pipe'],
+});
+if (result.stdout) process.stdout.write(result.stdout);
+if (result.stderr) process.stderr.write(result.stderr);
+process.exit(result.status ?? 1);
+`, { mode: 0o700 });
+    const r = spawnSync('/bin/bash', ['--noprofile', '--norc', '-c', digestScript], {
+      encoding: 'utf8', timeout: 10000,
+      env: { PATH: `${dir}:/usr/bin:/bin`, REPO: 'fixture-owner/fixture',
+        GH_TOKEN: options.missingBuiltin ? '' : 'fixture-builtin-reader',
+        QUALITY_READ_TOKEN: options.missingScoped ? '' : 'fixture-scoped-reader',
+        GITHUB_TOKEN: 'fixture-must-not-fallback', RUNNER_TEMP: dir,
+        GITHUB_STEP_SUMMARY: path.join(dir, 'summary'), GITHUB_SERVER_URL: 'https://fixture.invalid',
+        GITHUB_REPOSITORY: 'fixture-owner/fixture', GITHUB_RUN_ID: '1',
+        FIXTURE_CASE: JSON.stringify(options), FIXTURE_CALLS: path.join(dir, 'calls'),
+        FIXTURE_JQ_CALLS: path.join(dir, 'jq-calls'), FIXTURE_JQ: jqExecutable,
+        FIXTURE_CAT_CALLS: path.join(dir, 'cat-calls'), FIXTURE_CAT: catExecutable },
+    });
+    assert.equal(r.error, undefined);
+    const summary = readFileSync(path.join(dir, 'summary'), 'utf8');
+    const calls = existsSync(path.join(dir, 'calls')) ? readFileSync(path.join(dir, 'calls'), 'utf8').trim().split('\n').map(JSON.parse) : [];
+    const jqCalls = existsSync(path.join(dir, 'jq-calls')) ? readFileSync(path.join(dir, 'jq-calls'), 'utf8').trim().split('\n').map(JSON.parse) : [];
+    assert(calls.every(c => c.routeMatches && c.cleared), 'only selected reader reaches gh; no extra scoped token env');
+    assert(jqCalls.every(c => c.cleared), 'jq receives neither credential');
+    const catCalls = readFileSync(path.join(dir, 'cat-calls'), 'utf8').trim().split('\n').map(JSON.parse);
+    assert.equal(catCalls.length, 1); assert(catCalls.every(c => c.cleared), 'later summary child inherits neither exported reader nor shell aliases');
+    assert(calls.every(c => c.args.join(' ') === 'api --hostname github.com --method GET --paginate --slurp'));
+    assert(calls.filter(c => c.kind === 'secret-scanning').every(c => c.endpoint.includes('&hide_secret=true')));
+    for (const value of ['fixture-scoped-reader', 'fixture-builtin-reader', 'fixture-must-not-fallback',
+      'FIXTURE_RAW_ERROR', 'FIXTURE_RAW_PARTIAL_ERROR', 'FIXTURE_LITERAL_SECRET', 'FIXTURE_UNTRUSTED_TITLE']) {
+      assert(!`${r.stdout}${r.stderr}${summary}`.includes(value), 'no credential/body/raw-error rendering');
+    }
+    return { ...r, summary, calls, jqCalls };
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+
+test('digest empty success is complete, scoped only for two readers and builtin for code scanning', () => {
+  const r = digestFixture(); assert.equal(r.status, 0);
+  assert.equal(r.calls.length, 3); assert.equal(r.jqCalls.length, 3);
+  assert.match(r.summary, /Read failures: 0/); assert.match(r.summary, /Open alerts from complete reads: 0/);
+  assert.equal((r.summary.match(/Read complete\. Open alerts: 0/g) || []).length, 3);
+});
+for (const kind of ['dependabot', 'secret-scanning', 'code-scanning']) {
+  test(`digest ${kind} read failure cannot look like empty success`, () => {
+    const r = digestFixture({ errors: [kind] }); assert.equal(r.status, 1); assert.equal(r.calls.length, 3);
+    assert.match(r.summary, /Read failures: 1/); assert.match(r.summary, /Read incomplete:/);
+  });
+}
+test('digest both scoped failures fail independently and still inspect builtin code scanning', () => {
+  const r = digestFixture({ errors: ['dependabot', 'secret-scanning'] }); assert.equal(r.status, 1);
+  assert.equal(r.calls.length, 3); assert.match(r.summary, /Read failures: 2/);
+});
+for (const kind of ['dependabot', 'secret-scanning', 'code-scanning']) {
+  test(`digest interrupted ${kind} pagination rejects even a valid partial page aggregate`, () => {
+    const r = digestFixture({ interrupted: kind, pages: { [kind]: [[{ number: 41, state: 'open' }]] } });
+    assert.equal(r.status, 1); assert.match(r.summary, /Read failures: 1/); assert(!r.summary.includes('#41'));
+  });
+}
+for (const pages of [[], {}, [null], [[], {}], [[null]], [[{}]], [[{ number: '1', state: 'open' }]],
+  [[{ number: 0, state: 'open' }]], [[{ number: 1.5, state: 'open' }]], [[{ number: 1, state: 'resolved' }]],
+  [[{ number: 1, state: 'open' }], [{ number: 1, state: 'open' }]]]) {
+  test(`digest refuses malformed/incomplete alert pages ${JSON.stringify(pages)}`, () => {
+    const r = digestFixture({ pages: { 'secret-scanning': pages } });
+    assert.equal(r.status, 1); assert.match(r.summary, /Read failures: 1/);
+  });
+}
+test('digest missing scoped reader fails visibly without fallback, retaining builtin read', () => {
+  const r = digestFixture({ missingScoped: true }); assert.equal(r.status, 1);
+  assert.deepEqual(r.calls.map(c => c.kind), ['code-scanning']); assert.match(r.summary, /Read failures: 2/);
+  assert.equal((r.summary.match(/required reader credential is missing/g) || []).length, 2);
+});
+test('digest missing builtin reader does not substitute scoped or logged-in credentials', () => {
+  const r = digestFixture({ missingBuiltin: true }); assert.equal(r.status, 1);
+  assert.deepEqual(r.calls.map(c => c.kind), ['dependabot', 'secret-scanning']); assert.match(r.summary, /Read failures: 1/);
+});
+test('digest complete pagination preserves genuine findings but never literal secret/title fields', () => {
+  const r = digestFixture({ pages: {
+    dependabot: [[{ number: 12, state: 'open' }], [{ number: 13, state: 'open' }]],
+    'secret-scanning': [[{ number: 37, state: 'open', secret: 'FIXTURE_LITERAL_SECRET', secret_type_display_name: 'FIXTURE_UNTRUSTED_TITLE' }]],
+  } });
+  assert.equal(r.status, 1); assert.match(r.summary, /Read failures: 0/);
+  assert.match(r.summary, /Open alerts from complete reads: 3/);
+  for (const [id, category] of [[12, 'dependabot'], [13, 'dependabot'], [37, 'secret-scanning']]) {
+    assert(r.summary.includes(`[#${id}](https://github.com/fixture-owner/fixture/security/${category}/${id})`));
+  }
+});
+test('digest keeps actual findings visible alongside independent unavailable-data failures', () => {
+  const r = digestFixture({ errors: ['dependabot'], pages: { 'code-scanning': [[{ number: 29, state: 'open' }]] } });
+  assert.equal(r.status, 1); assert.match(r.summary, /Read failures: 1/);
+  assert.match(r.summary, /Open alerts from complete reads: 1/); assert(r.summary.includes('#29'));
+  assert(r.summary.includes('[#29](https://github.com/fixture-owner/fixture/security/code-scanning/29)'));
+  assert.match(r.stdout, /Incomplete GitHub security alert reads: 1/); assert.match(r.stdout, /Open GitHub security alerts: 1/);
+});
+test('digest source is supported slurp plus separate jq, fixed GET/host, safe secret query and no raw errors', () => {
+  assert.match(digestBlock, /QUALITY_READ_TOKEN: \$\{\{ secrets.DEV_GITHUB_QUALITY_TOKEN \}\}/);
+  assert.match(digestBlock, /GH_TOKEN: \$\{\{ github.token \}\}/);
+  assert.match(digestScript, /--hostname github.com/); assert.match(digestScript, /--method GET --paginate --slurp/);
+  assert.match(digestScript, /GH_TOKEN= QUALITY_READ_TOKEN= jq -er/);
+  assert.match(digestScript, /unset GH_TOKEN QUALITY_READ_TOKEN/);
+  assert.match(digestScript, /export -n builtin_reader scoped_reader/);
+  assert.doesNotMatch(digestScript, /--jq|--verbose|--include|2>\/tmp|set -x|printenv/);
 });
