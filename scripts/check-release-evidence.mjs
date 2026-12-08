@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, lstatSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -99,15 +99,85 @@ function exactCompositeCell(evidence, cell) {
     Object.entries(expected).every(([key, value]) => cell[key] === value);
 }
 
+// One reviewed release, not a new default or a dispatch opt-out. Hashes live in
+// its separately reviewed evidence record: hashing that record (or embedding
+// this file's own hash here) would be circular. The finite path set is fixed.
+export const HOME_OFF_CODEX_ONLY = Object.freeze({
+  id: "inshell-home-off-codex-only-20261208",
+  candidateCommit: "ffbe6c862025aa7d366572eed030bfb23b283ac0",
+  candidateTree: "e2fd12d0ebbd5e9f4a8df1582a4f13f2b3d53823",
+  homePreview: "20ac8bdb-6f61-4cf8-aedc-f3de244ad541",
+  thoughtPreview: "ed1bc029-6d14-4b75-b99a-4636c6f9e8bd",
+  previewRunId: 48029653623,
+  previewVerifiedAt: "2026-12-08T09:31:38.724103+00:00",
+  scopeReviewSha256: "sha256:42982158b258285261d6bce96bfcfa64e1c97603940ba7f66354c4dc6f21c3a4",
+  claudeCoverage: "not-qualified",
+});
+export const HOME_OFF_CONTROL_FILES = Object.freeze([
+  "scripts/check-release-evidence.mjs",
+  "scripts/home-off-codex-only.test.mjs",
+  "scripts/release-readiness.test.mjs",
+  ".github/workflows/test.yml",
+  ".github/workflows/deploy-pages.yml",
+  "apps/home/public/docs/agent-index.json",
+  "apps/home/public/docs/source-lock.json",
+]);
+const sameKeys = (value, keys) => value !== null && typeof value === "object" && !Array.isArray(value) &&
+  Object.keys(value).sort().join() === [...keys].sort().join();
+
+// Only actual workflow context is wired at the existing call sites. These are
+// not new workflow inputs, deployment switches or authorization to execute.
+export function releaseEvidenceContext(env = process.env) {
+  return { kind: env.RELEASE_EVIDENCE_CONTEXT, workflow: env.GITHUB_WORKFLOW,
+    event: env.GITHUB_EVENT_NAME, ref: env.GITHUB_REF, baseRef: env.GITHUB_BASE_REF,
+    job: env.GITHUB_JOB, target: env.RELEASE_EVIDENCE_TARGET,
+    branch: env.RELEASE_EVIDENCE_BRANCH, homeMeasurement: env.RELEASE_EVIDENCE_HOME_MEASUREMENT };
+}
+function exactHomeOffContext(context) {
+  if (!context || typeof context !== "object") return false;
+  if (context.kind === "shipping-ci") return context.workflow === "test" && context.job === "build" &&
+    ((context.event === "pull_request" && context.baseRef === "main" && /^refs\/pull\/\d+\/merge$/.test(context.ref ?? "")) ||
+      (["push", "schedule", "workflow_dispatch"].includes(context.event) && context.ref === "refs/heads/main"));
+  return context.kind === "deployment" && context.workflow === "deploy-pages" &&
+    context.event === "workflow_dispatch" && context.ref === "refs/heads/main" &&
+    ["deploy-home", "deploy-thought"].includes(context.job) && context.target === "all" &&
+    context.branch === "main" && context.homeMeasurement === "off";
+}
+function exactHomeOffEvidence(evidence) {
+  const proof = evidence?.homeOffCodexOnly;
+  if (!sameKeys(proof, [...Object.keys(HOME_OFF_CODEX_ONLY), "controlFiles", "originalHttp"]) ||
+      !Object.entries(HOME_OFF_CODEX_ONLY).every(([key, value]) => proof[key] === value) ||
+      evidence.schema !== "inshell.thought.release-evidence.v2" ||
+      evidence.candidateCommit !== HOME_OFF_CODEX_ONLY.candidateCommit ||
+      Object.hasOwn(evidence, "carryForward") || Object.hasOwn(evidence, "composite") ||
+      !sameKeys(proof.controlFiles, HOME_OFF_CONTROL_FILES) ||
+      !Object.values(proof.controlFiles).every(value => digest.test(value ?? ""))) return false;
+  const http = proof.originalHttp;
+  return sameKeys(http, ["rawResponseSha256", "originalToolOutputSha256", "canonicalAcknowledgementSha256", "httpStatus", "curlExit", "originalBytesReviewed"]) &&
+    [http.rawResponseSha256, http.originalToolOutputSha256, http.canonicalAcknowledgementSha256].every(value => digest.test(value ?? "")) &&
+    http.httpStatus === 200 && http.curlExit === 0 && http.originalBytesReviewed === true;
+}
+
+export function releaseEvidenceSummary(evidence) {
+  return evidence?.homeOffCodexOnly
+    ? "Release evidence: one-release Home OFF bundle, 1/1 Mac B Codex plain-http cell. Claude Code launch/handoff/return coverage is NOT qualified. Exact reviewed control bytes and workflow context required; OPS live checks and explicit promotion approval remain required."
+    : "Release evidence: 2/2 required real-Agent cells on one operator Mac qualify this candidate, preserving original tested sources and any exact reviewed carry-forward; optional cells are also validated. OPS live checks and explicit operator promotion approval remain required.";
+}
+
 // This validates reviewed observations, not provider attestation or operator
 // authorization to promote. Never manufacture observations from a fixture run.
-export function validateReleaseEvidence(evidence, now = Date.now()) {
+export function validateReleaseEvidence(evidence, now = Date.now(), context = releaseEvidenceContext()) {
   const errors = [];
   if (!evidence || typeof evidence !== "object") return ["Release evidence is missing."];
   // Preserve only the already-pinned historical exception under its original
   // machine identities. It cannot qualify a different candidate or Git delta.
-  const required = exactCarryForward(evidence) ? historicalRequiredCells : requiredCells;
-  if (Object.keys(evidence).some((key) => !["schema", "candidateCommit", "reviewedBy", "reviewedAt", "cells", "carryForward", "composite"].includes(key))) errors.push("Unexpected evidence fields; do not include raw sessions or credentials.");
+  const homeOff = exactHomeOffEvidence(evidence);
+  const required = homeOff ? ["mac-b/codex"] : exactCarryForward(evidence) ? historicalRequiredCells : requiredCells;
+  if (Object.keys(evidence).some((key) => !["schema", "candidateCommit", "reviewedBy", "reviewedAt", "cells", "carryForward", "composite", "homeOffCodexOnly"].includes(key))) errors.push("Unexpected evidence fields; do not include raw sessions or credentials.");
+  if (Object.hasOwn(evidence, "homeOffCodexOnly")) {
+    if (!homeOff) errors.push("Home OFF exception must bind its exact reviewed source, Preview pair, finite control hashes and original HTTP review metadata; no legacy or mixed exception.");
+    if (!exactHomeOffContext(context)) errors.push("Home OFF exception requires main shipping CI or the actual all/main/off two-project deployment context.");
+  }
   if (Object.hasOwn(evidence, "composite") && !exactComposite(evidence)) errors.push("Composite qualification must bind the exact reviewed candidate, handoff and separate UI proof.");
   if (Object.hasOwn(evidence, "carryForward") && !exactCarryForward(evidence)) errors.push("Carry-forward must bind the exact reviewed Codex-57 base, candidate, diff and qualification bytes.");
   const v2 = evidence.schema === "inshell.thought.release-evidence.v2";
@@ -116,13 +186,20 @@ export function validateReleaseEvidence(evidence, now = Date.now()) {
   if (!text(evidence.reviewedBy) || !date(evidence.reviewedAt)) errors.push("Operator evidence review is missing.");
   if (Date.parse(evidence.reviewedAt) > now) errors.push("Evidence review cannot be in the future.");
   const cells = Array.isArray(evidence.cells) ? evidence.cells : [];
-  if (cells.length < 2 || cells.length > 4) errors.push("Codex and Claude on the operator Mac are required; second-Mac coverage is optional.");
+  if (homeOff ? cells.length !== 1 : cells.length < 2 || cells.length > 4) errors.push(homeOff
+    ? "Home OFF exception requires exactly one reviewed Mac B Codex cell; Claude coverage remains unqualified."
+    : "Codex and Claude on the operator Mac are required; second-Mac coverage is optional.");
   const seen = new Set();
   const runs = new Set();
   const receipts = new Set();
   for (const cell of cells) {
     if (!cell || typeof cell !== "object") { errors.push("Malformed cell."); continue; }
     const plain = v2 && cell.transport === "plain-http";
+    if (homeOff && (!plain || cell.machine !== "mac-b" || cell.agent !== "codex" ||
+        cell.acknowledgementSha256 !== evidence.homeOffCodexOnly.originalHttp.canonicalAcknowledgementSha256 ||
+        !date(cell.acceptedAt) || Date.parse(cell.acceptedAt) <= Date.parse(HOME_OFF_CODEX_ONLY.previewVerifiedAt))) {
+      errors.push("Home OFF exception requires a fresh exact-source Mac B Codex plain-http cell and a matching canonical acknowledgement digest, with the original response reviewed separately.");
+    }
     const fields = new Set(cellFields);
     if (v2) for (const field of ["transport", ...observations, "conflict"]) fields.add(field);
     if (plain) {
@@ -190,9 +267,9 @@ export function validateReleaseEvidence(evidence, now = Date.now()) {
   return errors;
 }
 
-export function checkReleaseEvidence(root) {
+export function checkReleaseEvidence(root, context = releaseEvidenceContext()) {
   const evidence = JSON.parse(readFileSync(resolve(root, EVIDENCE_PATH), "utf8"));
-  const errors = validateReleaseEvidence(evidence);
+  const errors = validateReleaseEvidence(evidence, Date.now(), context);
   // Keep v1 readable as historical evidence. It cannot qualify the new default
   // or the retired creation API. Existing-run compatibility is regression-tested.
   if (evidence.schema !== "inshell.thought.release-evidence.v2") errors.push("This candidate requires v2 qualification for plain-http; historical evidence is not current qualification.");
@@ -200,6 +277,27 @@ export function checkReleaseEvidence(root) {
   const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
   try {
     git("cat-file", "-e", `${evidence.candidateCommit}^{commit}`);
+    if (evidence.homeOffCodexOnly) {
+      const recordEntry = lstatSync(resolve(root, EVIDENCE_PATH));
+      if (!recordEntry.isFile() || (recordEntry.mode & 0o111) !== 0) {
+        errors.push("Home OFF canonical evidence must be a regular non-executable checkout file.");
+      }
+      if (git("rev-parse", `${evidence.candidateCommit}^{tree}`) !== HOME_OFF_CODEX_ONLY.candidateTree) {
+        errors.push("Home OFF exception tested tree is unavailable or differs from the reviewed Preview source.");
+      }
+      for (const path of HOME_OFF_CONTROL_FILES) {
+        const entry = lstatSync(resolve(root, path));
+        if (!entry.isFile() || (entry.mode & 0o111) !== 0 ||
+            hashBytes(readFileSync(resolve(root, path))) !== evidence.homeOffCodexOnly.controlFiles[path]) {
+          errors.push(`Home OFF reviewed control bytes or mode differ: ${path}.`);
+        }
+      }
+      const exclusions = [EVIDENCE_PATH, ...HOME_OFF_CONTROL_FILES].map(path => `:(exclude)${path}`);
+      const changes = git("diff", "--no-renames", "--name-only", evidence.candidateCommit, "--", ".", ...exclusions);
+      const untracked = git("ls-files", "--others", "--exclude-standard", "--", ".", ...exclusions);
+      if (changes || untracked) errors.push("Home OFF exception permits only the finite reviewed control/evidence delta; application, dependency and other source drift require requalification.");
+      return errors;
+    }
     const approval = evidence.carryForward;
     if (approval) {
       const diff = execFileSync("git", ["diff", "--no-ext-diff", "--no-textconv", "--binary", "--full-index", approval.baseCommit, approval.candidateCommit], { cwd: root });
@@ -224,7 +322,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   try {
     const errors = checkReleaseEvidence(resolve(fileURLToPath(new URL("..", import.meta.url))));
     if (errors.length) throw new Error(errors.join("\n"));
-    console.log("Release evidence: 2/2 required real-Agent cells on one operator Mac qualify this candidate, preserving original tested sources and any exact reviewed carry-forward; optional cells are also validated. OPS live checks and explicit operator promotion approval remain required.");
+    const evidence = JSON.parse(readFileSync(resolve(fileURLToPath(new URL("..", import.meta.url)), EVIDENCE_PATH), "utf8"));
+    console.log(releaseEvidenceSummary(evidence));
   } catch (error) {
     console.error(`Production qualification BLOCKED: ${error.message}`);
     process.exitCode = 1;

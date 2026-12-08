@@ -11,7 +11,7 @@
   "completeJson": "/docs/content.json",
   "canonicalCompleteJson": "https://inshell.art/docs/content.json",
   "completeJsonMediaType": "application/json",
-  "completeJsonSha256": "8e0388448659e51026ec35fb504c3b1ad43bc9b07b8cdd3e39420fcc7699fc92",
+  "completeJsonSha256": "17b69f03fef23ab608d5f288ac07587b7478dfb2aceba352ae74904e65394140",
   "purpose": "Public, read-only discovery for visitors using their own Agents.",
   "sourceLock": {
     "url": "/docs/source-lock.json",
@@ -19,7 +19,7 @@
     "schemaUrl": "/docs/source-lock.schema.json",
     "canonicalSchemaUrl": "https://inshell.art/docs/source-lock.schema.json",
     "mediaType": "application/json",
-    "sha256": "8f85fd3e750545faf968f918842675eb320d3562a6e64480aec1dceb0b2d3abc",
+    "sha256": "9666c1bdc29c4722046c98ea1fea6027e08b7cc13f64c6f05775c477852a1961",
     "check": "pnpm docs:check",
     "upstreamCheck": "pnpm check:upstream-releases"
   },
@@ -465,11 +465,11 @@
       "markdown": "/docs/wallet-local-data.md",
       "canonicalMarkdown": "https://inshell.art/docs/wallet-local-data.md",
       "markdownMediaType": "text/markdown",
-      "markdownSha256": "107dcf21507c924f72bc2598a51092120bae40b15bc19df7c176d9a45efc8850",
+      "markdownSha256": "c120d0371ea409536e3ebf03b9a6f34b18e9f6edebe0e1516b9250cddbf7af40",
       "json": "/docs/wallet-local-data.json",
       "canonicalJson": "https://inshell.art/docs/wallet-local-data.json",
       "jsonMediaType": "application/json",
-      "jsonSha256": "fa00f2376d3bb9e637e430d7f8347ebc3338b58682a6d45ae32101e7f91a38f0"
+      "jsonSha256": "c29404e64e3c5dd9a85cc7f232de413bbe91ca3ea28316e036b425934aeafea2"
     },
     {
       "id": "source-release-boundaries",

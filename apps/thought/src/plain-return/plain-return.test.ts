@@ -121,6 +121,17 @@ test("both launch paths retain the shared native-curl-only handoff and frozen cr
   for (const [prefix, key] of [["codex://new?", "prompt"], ["claude://code/new?", "q"]]) {
     const delivered = new URL(prefix + new URLSearchParams({ [key]: task })).searchParams.get(key)!;
     assert.equal(delivered, task);
+    const receipt = delivered.slice(delivered.indexOf("Success requires curl exit 0"), delivered.indexOf("On timeout, disconnect"));
+    for (const requirement of [
+      "exactly five fields", `schema=${ACK_SCHEMA}`, "runId=plain_test0001", "state=returned",
+      "agentLine exactly equal to the submitted line", "acceptedAt from the server",
+      "original acknowledgement body verbatim in the private tool result",
+      "original body bytes to stdout", "without parsing and reserializing them",
+      "separate stderr line THOUGHT_ACK_TRANSPORT http_status=200 curl_exit=0",
+      "A summary, hash or reconstructed JSON cannot replace it",
+      "Do not print request inputs, headers, the capability, raw errors or unvalidated response content",
+    ]) assert.ok(receipt.includes(requirement), `${prefix}: ${requirement}`);
+    assert.equal(delivered.split("THOUGHT_ACK_TRANSPORT").length, 2);
     // These are generated-instruction checks, not a simulated desktop approval gate.
     const permission = delivered.slice(delivered.indexOf("PHASE 2 — DELIVER THAT SAME LINE"), delivered.indexOf("Method: POST"));
     for (const requirement of [

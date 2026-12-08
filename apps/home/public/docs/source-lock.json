@@ -11,14 +11,14 @@
     "check": "pnpm docs:check",
     "upstreamCheck": "pnpm check:upstream-releases"
   },
-  "sourceTreeSha256": "6eecec8981da91f7f68eafc17e99b2fdd1e13037160336c8f690991674f7535a",
+  "sourceTreeSha256": "2b84afb8b1b99e371f65aba7d63d56261ce8a8d6d95d5d08215748838d82ed2c",
   "groups": [
     {
       "id": "public-docs",
       "title": "Public documentation sources",
       "owner": "inshell.art docs",
       "reason": "Human articles, Agent-readable content, authority maps, and machine-handoff selection.",
-      "groupSha256": "4c4980c8cc2625045f48f328b864a274e4a7836c26ddf50899fd665c3e467ebc",
+      "groupSha256": "5eac67c3fc05f8cfacf1a3e73d38c1d6f51ead7982e6ddf5f0c1cbd4ad763c8f",
       "files": [
         {
           "path": "apps/home/src/content/AGENTS.md",
@@ -37,8 +37,8 @@
         },
         {
           "path": "apps/home/src/content/docs.ts",
-          "byteLength": 183197,
-          "sha256": "e5b5770dcbbe0838abe28188800c8b8c3225edbb075b38dd08661f1e27cbdfb0"
+          "byteLength": 183283,
+          "sha256": "f2c25e7f728448e5c1ec7388c772aab1a864389bf123cd4f921efd92658c1348"
         },
         {
           "path": "apps/home/src/content/thought-machine-handoff.ts",
@@ -57,8 +57,8 @@
         },
         {
           "path": "docs/cloudflare-web-analytics.md",
-          "byteLength": 6137,
-          "sha256": "adfbcb2a9a66e0a324b96e760616b2031d9047b9ec4fa2e753da869d946256f0"
+          "byteLength": 7068,
+          "sha256": "c090b9c55b3a4d65969208de4c35cb91ce8a868608c4895ff2112726d53e525d"
         },
         {
           "path": "scripts/generate-agent-docs.ts",
@@ -72,7 +72,7 @@
       "title": "Home, $PATH, Pulse, WILL, and shared docs runtime",
       "owner": "inshell.art Home App",
       "reason": "Public copy, interaction, route, gallery, detail, pricing, and visualization behavior.",
-      "groupSha256": "ed60f73fbdde3cffff1b998b414c3b4c6e14608cdda27556082db0e5502e53cf",
+      "groupSha256": "675dad689846b9a83268f62fd4f6cde97bca5b74dee13e1e951eb34b8f0ad121",
       "files": [
         {
           "path": "apps/home/index.html",
@@ -81,8 +81,8 @@
         },
         {
           "path": "apps/home/package.json",
-          "byteLength": 3206,
-          "sha256": "6c9960bbd271c527e21e405bbaaccfe9d7adae3a22d620b205fbefaccf459a17"
+          "byteLength": 3207,
+          "sha256": "e490c24bf191a4b866fea144430c14647db7dd35045ad102811edc8fa49bb984"
         },
         {
           "path": "apps/home/src/App.tsx",
@@ -261,8 +261,8 @@
         },
         {
           "path": "apps/home/src/main.tsx",
-          "byteLength": 1383,
-          "sha256": "47d564fb52c9eb5ce534711a17fdde8d6c999009cf1eabfde4e007466803bf73"
+          "byteLength": 1273,
+          "sha256": "7853f5e32e37895d4e7d82cfe76c10ee105ac1b20db1b8bcf9b59d59c9df216e"
         },
         {
           "path": "apps/home/src/pathMintSubmissionLock.ts",
@@ -495,12 +495,12 @@
       "title": "Documentation gates",
       "owner": "inshell.art repository automation",
       "reason": "Public package commands, local hooks, and upstream freshness enforcement.",
-      "groupSha256": "b398051a4189e5b3df7a647639e13c9110f0a704c3a6f1de9bae4e161f8fab78",
+      "groupSha256": "643ac91c351c88aa778e27288f8ecc1e8a6a0fdf57a3b7bfb1b2c65c4c180830",
       "files": [
         {
           "path": ".github/workflows/deploy-pages.yml",
-          "byteLength": 17089,
-          "sha256": "3e213594c2d475b19281d3bce4e296a11848449f5553cf6f56a204fb160ae6b0"
+          "byteLength": 17663,
+          "sha256": "d10a928e0143202a285f96bc3737f8646b744ada88987606e999ea534c25d924"
         },
         {
           "path": ".github/workflows/rollback-pages.yml",
@@ -509,8 +509,8 @@
         },
         {
           "path": ".github/workflows/test.yml",
-          "byteLength": 9661,
-          "sha256": "c7a8daf167edd86ab8bda4c7c3e3d774a92c66c638154d30ce99e8b090b4b81a"
+          "byteLength": 10022,
+          "sha256": "78bb73df6f3eddb4418d591e0c5806471926a34eef3623adee0b630a154f0ce0"
         },
         {
           "path": ".husky/pre-commit",
@@ -524,8 +524,8 @@
         },
         {
           "path": "package.json",
-          "byteLength": 12448,
-          "sha256": "1855f1d54001615fecc8c4c9879cd98b3de730ce1eb35a18576004914dd38485"
+          "byteLength": 12450,
+          "sha256": "f696cf93e7b271905af851c5e02e67c78b23a577011647c11b2e501d3bfe7d22"
         },
         {
           "path": "scripts/check-dependency-security.mjs",
@@ -539,8 +539,8 @@
         },
         {
           "path": "scripts/check-release-evidence.mjs",
-          "byteLength": 16882,
-          "sha256": "48c4054c52d7ad15a0a7982ecf26e022b63c08cccaa50494f35237d4badfde2a"
+          "byteLength": 23839,
+          "sha256": "ad9f6cfc00d729eecefee57974a932d26368d23c93a3c6adeff845f2d1232d7f"
         },
         {
           "path": "scripts/check-surface-shell-dependency.mjs",
@@ -613,7 +613,7 @@
       "title": "Shared product runtime",
       "owner": "inshell.art shared App infrastructure",
       "reason": "Shared Ethereum, surface, utility, and Agent-protocol code used by public routes.",
-      "groupSha256": "c2437d741abb71f0751c16d5f8fc4d426c97609626df3b64f413ac0ea71e3350",
+      "groupSha256": "61175d31a8e4bcfc5d9c8374ef2351653823bf8464367890da609f235a02ee12",
       "files": [
         {
           "path": "packages/ethereum/src/abi.ts",
@@ -654,16 +654,6 @@
           "path": "packages/shared/src/pathMintReturn.ts",
           "byteLength": 6235,
           "sha256": "c1ab4c5f765b12927e5a3d7f065415ce27e5002b589631a2ca27f4b50e043b5f"
-        },
-        {
-          "path": "packages/shared/src/privacy-ui.ts",
-          "byteLength": 2923,
-          "sha256": "4dfec074ddb1e15c93d3997a4345667b457217de664842ce2d6d9be122393b64"
-        },
-        {
-          "path": "packages/shared/src/privacy.css",
-          "byteLength": 791,
-          "sha256": "d6dbffc93a65b068237d3ca770067eb7bdc508af8182b2c6c2b45dcff7fc2bb0"
         },
         {
           "path": "packages/shared/src/privacy.ts",
@@ -964,7 +954,7 @@
       "title": "THOUGHT App runtime",
       "owner": "THOUGHT App",
       "reason": "Public THOUGHT creation, Agent transport, preview, provenance, rendering, and mint behavior.",
-      "groupSha256": "b0451903acc909a77ad2b34b028f15e2a9c71e0af5690553a5a17305ec08f0ab",
+      "groupSha256": "20c48021cf3ad1f5126752b4cbbd3adde5c952e4fe653d3355b56ac441cc6c35",
       "files": [
         {
           "path": "apps/thought/index.html",
@@ -973,8 +963,8 @@
         },
         {
           "path": "apps/thought/package.json",
-          "byteLength": 1345,
-          "sha256": "75f2fa7d20e3c6e464b0b6e282e865348a36d7b7eefd2b33d0588ec65db37682"
+          "byteLength": 1346,
+          "sha256": "6d27599dd7e643dd7a1be6425ca5f87dede19a436e9ec9afb96bec3e968ddccb"
         },
         {
           "path": "apps/thought/production/README.md",
@@ -1023,8 +1013,8 @@
         },
         {
           "path": "apps/thought/scripts/plain-return-entry.ts",
-          "byteLength": 2446,
-          "sha256": "1393dca5f5d743f8ac9448e62160bc371affca2bfbd7925dbf63e09661fd4887"
+          "byteLength": 2297,
+          "sha256": "2c536465cd048a9f779b282341c3f1832cecf2b16a7f4016beef09e1efca7621"
         },
         {
           "path": "apps/thought/scripts/test-app-contract-integration.ts",
@@ -1058,8 +1048,8 @@
         },
         {
           "path": "apps/thought/src/plain-return/model.ts",
-          "byteLength": 10263,
-          "sha256": "65ac40958bb6b65a4e3ee732d2537362f15751940480518bca479bf401c8c297"
+          "byteLength": 10983,
+          "sha256": "cf07ed3c9560cac638377abde1c79297f00149ae95061a1222ea4942d319791b"
         },
         {
           "path": "apps/thought/src/plain-return/tsconfig.json",

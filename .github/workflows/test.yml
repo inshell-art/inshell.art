@@ -47,6 +47,7 @@ jobs:
         if: ${{ github.event.pull_request.base.ref == 'main' || github.ref == 'refs/heads/main' }}
         env:
           PRODUCTION_CI_BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD' }}
+          RELEASE_EVIDENCE_CONTEXT: shipping-ci
         run: |
           node --input-type=module <<'NODE'
           import { checkReleaseEvidence, EVIDENCE_PATH } from './scripts/check-release-evidence.mjs';
@@ -65,7 +66,10 @@ jobs:
             throw new Error('Invalid release-evidence classification response; strict qualification required.');
           }
           if (!errors.length) {
-            report('Shipping-source qualification: existing real-Agent evidence passed.');
+            const evidence = JSON.parse(readFileSync(EVIDENCE_PATH, 'utf8'));
+            report(evidence.homeOffCodexOnly
+              ? 'Shipping-source qualification: exact one-release Home OFF bundle, Codex-only; Claude Code coverage NOT qualified.'
+              : 'Shipping-source qualification: existing real-Agent evidence passed.');
             scope('shipping-qualified');
           } else {
             const diffError = 'Candidate differs from the tested source. Freeze the combined candidate and requalify; do not rewrite evidence to clear this gate.';
@@ -118,6 +122,8 @@ jobs:
           NODE
       - name: Require reviewed real-agent evidence for shipping CI
         if: ${{ !cancelled() && (github.event.pull_request.base.ref == 'main' || github.ref == 'refs/heads/main') && steps.production_scope.outputs.scope != 'repo-only' }}
+        env:
+          RELEASE_EVIDENCE_CONTEXT: shipping-ci
         run: pnpm run check:release-evidence
       - name: Install Foundry
         uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf

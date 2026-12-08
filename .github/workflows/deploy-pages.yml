@@ -109,6 +109,11 @@ jobs:
         run: pnpm run check:thought-production-readiness
       - name: Require reviewed real-agent evidence before production publishing
         if: ${{ github.event.inputs.branch == 'main' }}
+        env:
+          RELEASE_EVIDENCE_CONTEXT: deployment
+          RELEASE_EVIDENCE_TARGET: ${{ github.event.inputs.target }}
+          RELEASE_EVIDENCE_BRANCH: ${{ github.event.inputs.branch }}
+          RELEASE_EVIDENCE_HOME_MEASUREMENT: ${{ github.event.inputs.home_measurement }}
         run: pnpm run check:release-evidence
       - name: Install Foundry
         uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf
@@ -249,6 +254,11 @@ jobs:
         run: pnpm run check:thought-production-readiness
       - name: Require reviewed real-agent evidence before production publishing
         if: ${{ github.event.inputs.branch == 'main' }}
+        env:
+          RELEASE_EVIDENCE_CONTEXT: deployment
+          RELEASE_EVIDENCE_TARGET: ${{ github.event.inputs.target }}
+          RELEASE_EVIDENCE_BRANCH: ${{ github.event.inputs.branch }}
+          RELEASE_EVIDENCE_HOME_MEASUREMENT: ${{ github.event.inputs.home_measurement }}
         run: pnpm run check:release-evidence
       - name: Check dependency security and release guard regressions
         run: pnpm run check:dependency-security && pnpm run test:release-readiness

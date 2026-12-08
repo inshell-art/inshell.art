@@ -1,27 +1,19 @@
 import assert from "node:assert/strict";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
-import { createHash } from "node:crypto";
 import { stripTypeScriptTypes } from "node:module";
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { chromium } from "@playwright/test";
 import { onRequest } from "../functions/_middleware.ts";
 
-// No upstream request may continue. The SDK is a retained, checksummed local
-// input, and even unload/sendBeacon uploads are intercepted before navigation.
-const sdkPath = process.env.PRIVACY_RETAINED_SDK;
-assert.ok(sdkPath, "PRIVACY_RETAINED_SDK must name the retained local SDK");
-const sdk = await readFile(sdkPath);
-const sdkSha256 = createHash("sha256").update(sdk).digest("hex");
-assert.equal(sdkSha256, "637381256384554e1cc3309a62fb238a51b83e7f10b2a56d8ba15dbc73ca762e");
+// Every request is fulfilled before navigation. This inert module is NOT the
+// vendor SDK: observe guarded initialization without real SDK/upload execution.
+const sdk = "window.inertMeasurementModules = (window.inertMeasurementModules || 0) + 1;";
 const out = resolve(process.env.PRIVACY_TEST_OUTPUT ?? "tmp/home-measurement-browser");
 await mkdir(out, { recursive: true });
 assert.equal(execFileSync("/usr/libexec/PlistBuddy", ["-c", "Print :CFBundleIdentifier",
   "/Applications/Google Chrome.app/Contents/Info.plist"], { encoding: "utf8" }).trim(), "com.google.Chrome");
 const privacy = stripTypeScriptTypes(await readFile("packages/shared/src/privacy.ts", "utf8"));
-const ui = stripTypeScriptTypes((await readFile("packages/shared/src/privacy-ui.ts", "utf8"))
-  .replace('import "./privacy.css";', "").replace('from "./privacy"', 'from "/privacy.js"'));
-const css = await readFile("packages/shared/src/privacy.css", "utf8");
 const design = await readFile("packages/shared/src/design.css", "utf8");
 const tokens = await readFile("packages/inshell-shell/src/tokens.css", "utf8");
 const env = { PROD: true, DEV: false, MODE: "production", VITE_DEPLOY_ENV: "production",
@@ -47,6 +39,9 @@ try {
     { name: "fragment", url: "https://inshell.art/#private-fixture" },
     { name: "unsafe-referrer", url: "https://inshell.art/", referrer: "https://inshell.art/thought/123" },
     { name: "excluded", url: "https://inshell.art/", excluded: true },
+    { name: "zero-preference", url: "https://inshell.art/", preference: "0", active: true },
+    { name: "malformed-preference", url: "https://inshell.art/", preference: "unexpected" },
+    { name: "empty-preference", url: "https://inshell.art/", preference: "" },
     { name: "storage-denied", url: "https://inshell.art/", storageDenied: true },
     { name: "automation", url: "https://inshell.art/", automation: true },
   ]) {
@@ -65,14 +60,13 @@ try {
       if (url.pathname === "/cdn-cgi/rum" && request.method() === "POST") {
         uploads.push({ scenario: scenario.name, referer: request.headers().referer ?? null,
           body: request.postDataJSON() });
-        return route.fulfill({ status: 204, body: "" });
+        throw Error("No upload attempt is permitted in the inert fixture");
       }
       if (url.origin !== new URL(scenario.url).origin) throw Error("Unexpected external request: " + url.origin);
       if (url.pathname === "/privacy.js") return route.fulfill({ contentType: "text/javascript", body: privacy });
-      if (url.pathname === "/privacy-ui.js") return route.fulfill({ contentType: "text/javascript", body: ui });
       if (url.pathname === "/fixture.js") return route.fulfill({ contentType: "text/javascript", body:
-        "import {installQualifiedMeasurement} from '/privacy.js'; import {mountPrivacyInformation} from '/privacy-ui.js'; window.fixtureInstall=()=>installQualifiedMeasurement(window.fixtureMeasurementEnv); window.fixtureInstall(); mountPrivacyInformation();" });
-      const shell = `<html><head><style>${tokens}\n${design}\n${css}</style></head><body><h1>Home fixture</h1><a href="/thought">THOUGHT</a><script type="module" src="/fixture.js"></script></body></html>`;
+        "import {installQualifiedMeasurement, setBrowserExclusion} from '/privacy.js'; window.fixtureInstall=()=>installQualifiedMeasurement(window.fixtureMeasurementEnv); window.fixturePreference=(value)=>setBrowserExclusion(localStorage,value); window.fixtureInstall();" });
+      const shell = `<html><head><style>${tokens}\n${design}</style></head><body><h1>Home fixture</h1><a href="/thought">THOUGHT</a><script type="module" src="/fixture.js"></script></body></html>`;
       const incoming = new Request(url);
       Object.defineProperty(incoming, "cf", { value: { country: scenario.country ?? "US" } });
       const response = await onRequest({ request: incoming, env: { ASSETS: { fetch: async () => new Response(shell, { headers: { "content-type": "text/html", "referrer-policy": "no-referrer" } }) } }, next: async () => new Response("", { status: 404 }) });
@@ -84,15 +78,23 @@ try {
       // evidence. A separate negative case leaves webdriver true.
       Object.defineProperty(navigator, "webdriver", { get: () => !!scenario.automation });
       if (scenario.excluded) localStorage.setItem("inshell.ga4.excluded.v1", "1");
+      if (scenario.preference !== undefined && localStorage.getItem("inshell.ga4.excluded.v1") === null) localStorage.setItem("inshell.ga4.excluded.v1", scenario.preference);
       localStorage.setItem("saved-work-fixture", "retained");
       localStorage.setItem("auth-fixture", "retained");
+      localStorage.setItem("reading-fixture", "retained");
+      localStorage.setItem("scenario-fixture", "retained");
+      window.fixtureStartupWrites = 0;
+      const setItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function(...args) { window.fixtureStartupWrites++; return setItem.apply(this, args); };
       if (scenario.storageDenied) Storage.prototype.getItem = () => { throw Error("synthetic denial"); };
     }, { scenario, measurementEnv: { ...env, ...scenario.overrides } });
     const page = await context.newPage();
     page.on("pageerror", error => errors.push({ scenario: scenario.name, message: error.message }));
     await page.goto(scenario.url, scenario.referrer ? { referer: scenario.referrer } : {});
-    await page.locator("#inshell-privacy").waitFor();
-    assert.equal(await page.locator("#inshell-privacy").getAttribute("open"), null);
+    await page.locator("h1").waitFor();
+    assert.equal(await page.locator("#inshell-privacy, #inshell-ga4-choice").count(), 0);
+    assert.equal(await page.getByRole("button", { name: /exclude|include|privacy/i }).count(), 0);
+    assert.equal(await page.evaluate(() => window.fixtureStartupWrites), 0);
     await page.waitForTimeout(250);
     assert.equal(sdkLoads, scenario.active ? 1 : 0, scenario.name);
     if (scenario.active) {
@@ -100,48 +102,43 @@ try {
       assert.deepEqual(JSON.parse(await page.locator('script[data-cf-beacon]').getAttribute("data-cf-beacon")), { token: "2".repeat(32), spa: false });
       assert.equal(await page.locator('meta[name="referrer"]').getAttribute("content"), "strict-origin");
       assert.equal(await page.evaluate(() => window.fixtureInstall()), false);
-      await page.locator("#inshell-privacy summary").click();
-      const metrics = await page.locator("#inshell-privacy").evaluate(element => ({
-        count: document.querySelectorAll("#inshell-privacy").length,
-        width: element.getBoundingClientRect().width, viewport: innerWidth, documentWidth: document.documentElement.scrollWidth,
-        position: getComputedStyle(element).position,
-      }));
-      assert.equal(metrics.count, 1); assert.ok(metrics.documentWidth <= metrics.viewport + 1);
-      assert.ok(!["fixed", "absolute"].includes(metrics.position));
-      await page.screenshot({ path: `${out}/${scenario.name}.png` });
-      await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Exclude this browser", exact: true }).click()]);
-      await page.locator("#inshell-privacy").waitFor();
+      const metrics = await page.evaluate(() => ({ controls: document.querySelectorAll("#inshell-privacy, #inshell-ga4-choice").length,
+        viewport: innerWidth, documentWidth: document.documentElement.scrollWidth }));
+      assert.equal(metrics.controls, 0); assert.ok(metrics.documentWidth <= metrics.viewport + 1);
+      if (scenario.name === "enabled-home" || scenario.name === "enabled-mobile") await page.screenshot({ path: `${out}/${scenario.name}.png` });
+      // Private fixture-only edit: not a public control or a live preference.
+      assert.equal(await page.evaluate(() => window.fixturePreference(true)), true);
+      assert.equal(sdkLoads, 1, "same-document edit does not cancel or reinstall the module");
+      await page.reload();
+      await page.locator("h1").waitFor();
       assert.equal(sdkLoads, 1, "excluded reload must not reinstall");
       assert.equal(await page.locator('script[data-cf-beacon]').count(), 0);
       assert.equal(await page.evaluate(() => localStorage.getItem("saved-work-fixture")), "retained");
       assert.equal(await page.evaluate(() => localStorage.getItem("auth-fixture")), "retained");
-      await page.locator("#inshell-privacy summary").click();
-      await page.getByRole("button", { name: "Remove browser exclusion", exact: true }).click();
+      assert.equal(await page.evaluate(() => window.fixturePreference(false)), true);
       assert.equal(sdkLoads, 1, "removing exclusion does not load in existing document");
       await page.reload();
       await page.locator('script[data-cf-beacon]').waitFor({ state: "attached" });
       assert.equal(sdkLoads, 2, "new eligible document can load after exclusion removal");
       await page.getByRole("link", { name: "THOUGHT", exact: true }).click();
-      await page.locator("#inshell-privacy").waitFor();
+      await page.locator("h1").waitFor();
       assert.equal(await page.locator('script[data-cf-beacon]').count(), 0, "full document departure does not carry SDK to THOUGHT");
       assert.equal(sdkLoads, 2);
-      checks.push({ scenario: scenario.name, metrics, withdrawalReload: true, functionalStoragePreserved: true, fullDocumentDepartureExcluded: true });
+      for (const key of ["saved-work-fixture", "auth-fixture", "reading-fixture", "scenario-fixture"]) assert.equal(await page.evaluate(key => localStorage.getItem(key), key), "retained");
+      checks.push({ scenario: scenario.name, metrics, privateEditFreshDocument: true, functionalStoragePreserved: true, fullDocumentDepartureExcluded: true });
     } else {
       assert.equal(await page.locator('meta[name="referrer"]').count(), 0, "noneligible policy unchanged");
-      checks.push({ scenario: scenario.name, loaded: false });
+      if (!scenario.storageDenied) assert.equal(await page.evaluate(() => localStorage.getItem("inshell.ga4.excluded.v1")), scenario.excluded ? "1" : scenario.preference ?? null);
+      checks.push({ scenario: scenario.name, loaded: false, publicControls: 0, startupWrites: 0 });
     }
     await context.close();
   }
-  assert.ok(uploads.length > 0, "retained SDK produced intercepted upload attempts");
-  for (const upload of uploads) {
-    assert.ok(upload.referer === null || upload.referer === "https://inshell.art/");
-    assert.doesNotMatch(JSON.stringify(upload.body), /private-fixture|thought\/123|auth-fixture|saved-work-fixture/);
-  }
+  assert.deepEqual(uploads, []);
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();
-  await writeFile(`${out}/REPORT.json`, JSON.stringify({ sdkSha256, checks, errors, uploads, requests,
+  await writeFile(`${out}/REPORT.json`, JSON.stringify({ sdk: "inert local module; no vendor code", checks, errors, uploads, requests,
     actualVendorSends: 0, localInterceptionBeforeNavigation: true, browserClosed: true,
-    limitation: "Synthetic eligibility/configuration with retained SDK, not live policy/provider or human automation qualification." }, null, 2) + "\n");
+    limitation: "Synthetic eligibility/configuration with inert module, not real SDK, network, live policy/provider or human automation qualification." }, null, 2) + "\n");
 }
 console.log(JSON.stringify({ checks: checks.length, uploadsIntercepted: uploads.length, actualVendorSends: 0, out }));
