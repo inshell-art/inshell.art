@@ -11,7 +11,7 @@
     "check": "pnpm docs:check",
     "upstreamCheck": "pnpm check:upstream-releases"
   },
-  "sourceTreeSha256": "fe93efd39470fd290e7945d5d219deef820deaceca286944953cff0dda31e67e",
+  "sourceTreeSha256": "bff5061c9d07a09cda6dcadbdcf22844d59afa7c36d6001cd958d44c5f466854",
   "groups": [
     {
       "id": "public-docs",
@@ -954,7 +954,7 @@
       "title": "THOUGHT App runtime",
       "owner": "THOUGHT App",
       "reason": "Public THOUGHT creation, Agent transport, preview, provenance, rendering, and mint behavior.",
-      "groupSha256": "b1b8a1a8f1d3aa36f3b4c763d92466e6b672eb935d2ae49836fca60a2635bab1",
+      "groupSha256": "20c48021cf3ad1f5126752b4cbbd3adde5c952e4fe653d3355b56ac441cc6c35",
       "files": [
         {
           "path": "apps/thought/index.html",
@@ -1048,8 +1048,8 @@
         },
         {
           "path": "apps/thought/src/plain-return/model.ts",
-          "byteLength": 10263,
-          "sha256": "65ac40958bb6b65a4e3ee732d2537362f15751940480518bca479bf401c8c297"
+          "byteLength": 10983,
+          "sha256": "cf07ed3c9560cac638377abde1c79297f00149ae95061a1222ea4942d319791b"
         },
         {
           "path": "apps/thought/src/plain-return/tsconfig.json",
