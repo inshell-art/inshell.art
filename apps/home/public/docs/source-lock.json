@@ -11,7 +11,7 @@
     "check": "pnpm docs:check",
     "upstreamCheck": "pnpm check:upstream-releases"
   },
-  "sourceTreeSha256": "bff5061c9d07a09cda6dcadbdcf22844d59afa7c36d6001cd958d44c5f466854",
+  "sourceTreeSha256": "2b84afb8b1b99e371f65aba7d63d56261ce8a8d6d95d5d08215748838d82ed2c",
   "groups": [
     {
       "id": "public-docs",
@@ -495,12 +495,12 @@
       "title": "Documentation gates",
       "owner": "inshell.art repository automation",
       "reason": "Public package commands, local hooks, and upstream freshness enforcement.",
-      "groupSha256": "5e0cc37b56d4f54eeb2e768a92d592439e2e9944bb334611f2fea834bee549a0",
+      "groupSha256": "643ac91c351c88aa778e27288f8ecc1e8a6a0fdf57a3b7bfb1b2c65c4c180830",
       "files": [
         {
           "path": ".github/workflows/deploy-pages.yml",
-          "byteLength": 17089,
-          "sha256": "3e213594c2d475b19281d3bce4e296a11848449f5553cf6f56a204fb160ae6b0"
+          "byteLength": 17663,
+          "sha256": "d10a928e0143202a285f96bc3737f8646b744ada88987606e999ea534c25d924"
         },
         {
           "path": ".github/workflows/rollback-pages.yml",
@@ -509,8 +509,8 @@
         },
         {
           "path": ".github/workflows/test.yml",
-          "byteLength": 9661,
-          "sha256": "c7a8daf167edd86ab8bda4c7c3e3d774a92c66c638154d30ce99e8b090b4b81a"
+          "byteLength": 10022,
+          "sha256": "78bb73df6f3eddb4418d591e0c5806471926a34eef3623adee0b630a154f0ce0"
         },
         {
           "path": ".husky/pre-commit",
@@ -539,8 +539,8 @@
         },
         {
           "path": "scripts/check-release-evidence.mjs",
-          "byteLength": 16882,
-          "sha256": "48c4054c52d7ad15a0a7982ecf26e022b63c08cccaa50494f35237d4badfde2a"
+          "byteLength": 23839,
+          "sha256": "ad9f6cfc00d729eecefee57974a932d26368d23c93a3c6adeff845f2d1232d7f"
         },
         {
           "path": "scripts/check-surface-shell-dependency.mjs",

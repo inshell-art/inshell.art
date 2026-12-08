@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
+import "./home-off-codex-only.test.mjs";
 import { load } from "js-yaml";
 import { checkReleaseEvidence, CODEX57_CARRY_FORWARD, COMPOSITE57, COMPOSITE57_RUNS, EVIDENCE_PATH, QUALIFICATION_FILES, validateReleaseEvidence } from "./check-release-evidence.mjs";
 import { dependencySecurityErrors } from "./check-dependency-security.mjs";
