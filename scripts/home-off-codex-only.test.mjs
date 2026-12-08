@@ -5,7 +5,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { load } from "js-yaml";
 import { checkReleaseEvidence, EVIDENCE_PATH, HOME_OFF_CODEX_ONLY as binding,
   HOME_OFF_CONTROL_FILES, releaseEvidenceContext, releaseEvidenceSummary, validateReleaseEvidence } from "./check-release-evidence.mjs";
@@ -14,6 +14,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const previewTime = Date.parse(binding.previewVerifiedAt);
 const fixtureTime = offsetMs => new Date(previewTime + offsetMs).toISOString();
 const now = previewTime + 3_600_000; // Inert fixture clock, never live evidence.
+const fixtureClock = "data:text/javascript,Date.now=()=>Number(process.env.RELEASE_TEST_NOW_MS)";
 const hash = value => `sha256:${createHash("sha256").update(value).digest("hex")}`;
 const digest = digit => `sha256:${digit.repeat(64)}`;
 const ci = { kind: "shipping-ci", workflow: "test", event: "pull_request", ref: "refs/pull/999/merge", baseRef: "main", job: "build" };
@@ -161,8 +162,10 @@ test("actual source/history checker and exact shipping CI inline reject source, 
   const inline=scopeStep.run.match(/node --input-type=module <<'NODE'\n([\s\S]*?)\nNODE/)[1];
   const inlineResult=(extra={})=>{
     const output=join(dir,"output");if(existsSync(output))rmSync(output);
-    const result=spawnSync(process.execPath,["--input-type=module","-e",`Date.now=()=>${now};\n`+inline],{cwd:checkout,encoding:"utf8",
-      env:{PATH:process.env.PATH,HOME:process.env.HOME,GITHUB_OUTPUT:output,PRODUCTION_CI_BASE_REF:binding.candidateCommit,
+    const result=spawnSync(process.execPath,["--import",fixtureClock,"--input-type=module","-"],{
+      cwd:checkout,encoding:"utf8",input:inline,
+      env:{PATH:process.env.PATH,HOME:process.env.HOME,RELEASE_TEST_NOW_MS:String(now),
+        GITHUB_OUTPUT:output,PRODUCTION_CI_BASE_REF:binding.candidateCommit,
         RELEASE_EVIDENCE_CONTEXT:"shipping-ci",GITHUB_WORKFLOW:"test",GITHUB_JOB:"build",GITHUB_EVENT_NAME:"pull_request",
         GITHUB_BASE_REF:"main",GITHUB_REF:"refs/pull/999/merge",...extra}});
     return {...result,output:existsSync(output)?readFileSync(output,"utf8"):""};
@@ -171,15 +174,33 @@ test("actual source/history checker and exact shipping CI inline reject source, 
   for (const job of ["deploy-home", "deploy-thought"]) await t.test(`actual ${job} CLI consumes the existing workflow inputs and reports Codex-only`,()=>{
     reset();
     const step=deployWorkflow.jobs[job].steps.find(s=>s.name==="Require reviewed real-agent evidence before production publishing");
-    const inputEnv=inputs=>Object.fromEntries(Object.entries(step.env).map(([key,value])=>[key,value.startsWith("${{")
-      ? Function("github",`return (${value.slice(3,-2)});`)({event:{inputs}}) : value]));
-    // macOS tmp aliases resolve on module import. Match the actual entry path,
-    // otherwise the CLI main guard would not execute and empty output must fail.
-    const cli=realpathSync(join(checkout,"scripts/check-release-evidence.mjs"));
-    const invoke=inputs=>spawnSync(process.execPath,["--input-type=module","-e",
-      `Date.now=()=>${now}; process.argv[1]=${JSON.stringify(cli)}; await import(${JSON.stringify(pathToFileURL(cli).href)});`],
-      {cwd:checkout,encoding:"utf8",env:{PATH:process.env.PATH,HOME:process.env.HOME,GITHUB_WORKFLOW:"deploy-pages",
-        GITHUB_JOB:job,GITHUB_EVENT_NAME:"workflow_dispatch",GITHUB_REF:"refs/heads/main",...inputEnv(inputs)}});
+    const workflowInputs = new Map([
+      ["${{ github.event.inputs.target }}", "target"],
+      ["${{ github.event.inputs.branch }}", "branch"],
+      ["${{ github.event.inputs.home_measurement }}", "home_measurement"],
+    ]);
+    const inputEnv = inputs => Object.fromEntries(Object.entries(step.env).map(([key, value]) => {
+      if (!value.startsWith("${{")) return [key, value];
+      const input = workflowInputs.get(value);
+      assert(input, "Unexpected deployment workflow expression");
+      return [key, inputs[input]];
+    }));
+    // Resolve macOS temp aliases so the CLI's entry-point guard recognizes the path.
+    const cli = realpathSync(join(checkout, "scripts/check-release-evidence.mjs"));
+    const invoke = inputs => spawnSync(process.execPath, ["--import", fixtureClock, cli], {
+      cwd: checkout,
+      encoding: "utf8",
+      env: {
+        PATH: process.env.PATH,
+        HOME: process.env.HOME,
+        RELEASE_TEST_NOW_MS: String(now),
+        GITHUB_WORKFLOW: "deploy-pages",
+        GITHUB_JOB: job,
+        GITHUB_EVENT_NAME: "workflow_dispatch",
+        GITHUB_REF: "refs/heads/main",
+        ...inputEnv(inputs),
+      },
+    });
     const result=invoke({target:"all",branch:"main",home_measurement:"off"});
     assert.equal(result.status,0,result.stderr);assert.match(result.stdout,/1\/1 Mac B Codex/);assert.match(result.stdout,/Claude Code.*NOT qualified/);
     for(const inputs of [{target:"home",branch:"main",home_measurement:"off"},{target:"all",branch:"main",home_measurement:"qualified-home-v1"}]) {
