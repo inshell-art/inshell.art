@@ -11,7 +11,7 @@
     "check": "pnpm docs:check",
     "upstreamCheck": "pnpm check:upstream-releases"
   },
-  "sourceTreeSha256": "375170038ad464f2a8c5c884cf9b6058a4f7ea393b8e7664a508903c13f94329",
+  "sourceTreeSha256": "c7c1b425d1d536754f2b9812e9404f189db01333a2abc70164451088345c853d",
   "groups": [
     {
       "id": "public-docs",
@@ -72,7 +72,7 @@
       "title": "Home, $PATH, Pulse, WILL, and shared docs runtime",
       "owner": "inshell.art Home App",
       "reason": "Public copy, interaction, route, gallery, detail, pricing, and visualization behavior.",
-      "groupSha256": "7d4a88cea64ffc0cb329a20fd0cb0d8c394e78fc6cbb2805ec2eb37d2f959fa2",
+      "groupSha256": "39f6a830389e89e7982fd08f8dfcf610552979bf5d05ef27023cd9cec6c704fe",
       "files": [
         {
           "path": "apps/home/index.html",
@@ -81,8 +81,8 @@
         },
         {
           "path": "apps/home/package.json",
-          "byteLength": 3208,
-          "sha256": "fe9622542dbc7ebff01f72064107cc24cd55e660287b259c6211278640db6102"
+          "byteLength": 3207,
+          "sha256": "cf005935a44079c395a04fa24c6e4c4f257c2b339675c44d3e04ef6612b73a06"
         },
         {
           "path": "apps/home/src/App.tsx",
@@ -954,7 +954,7 @@
       "title": "THOUGHT App runtime",
       "owner": "THOUGHT App",
       "reason": "Public THOUGHT creation, Agent transport, preview, provenance, rendering, and mint behavior.",
-      "groupSha256": "20c48021cf3ad1f5126752b4cbbd3adde5c952e4fe653d3355b56ac441cc6c35",
+      "groupSha256": "957bf00c1224c9ab7428e90d83969ff8a2e839d2200ff7e00715d8b1d29e08ba",
       "files": [
         {
           "path": "apps/thought/index.html",
@@ -964,7 +964,7 @@
         {
           "path": "apps/thought/package.json",
           "byteLength": 1346,
-          "sha256": "6d27599dd7e643dd7a1be6425ca5f87dede19a436e9ec9afb96bec3e968ddccb"
+          "sha256": "b0092f4d6853fbde934719ee185096edca83a14fe54fd935c98a0202bbfb36af"
         },
         {
           "path": "apps/thought/production/README.md",
