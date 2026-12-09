@@ -11,7 +11,7 @@
     "check": "pnpm docs:check",
     "upstreamCheck": "pnpm check:upstream-releases"
   },
-  "sourceTreeSha256": "bff5061c9d07a09cda6dcadbdcf22844d59afa7c36d6001cd958d44c5f466854",
+  "sourceTreeSha256": "375170038ad464f2a8c5c884cf9b6058a4f7ea393b8e7664a508903c13f94329",
   "groups": [
     {
       "id": "public-docs",
@@ -72,7 +72,7 @@
       "title": "Home, $PATH, Pulse, WILL, and shared docs runtime",
       "owner": "inshell.art Home App",
       "reason": "Public copy, interaction, route, gallery, detail, pricing, and visualization behavior.",
-      "groupSha256": "675dad689846b9a83268f62fd4f6cde97bca5b74dee13e1e951eb34b8f0ad121",
+      "groupSha256": "7d4a88cea64ffc0cb329a20fd0cb0d8c394e78fc6cbb2805ec2eb37d2f959fa2",
       "files": [
         {
           "path": "apps/home/index.html",
@@ -81,8 +81,8 @@
         },
         {
           "path": "apps/home/package.json",
-          "byteLength": 3207,
-          "sha256": "e490c24bf191a4b866fea144430c14647db7dd35045ad102811edc8fa49bb984"
+          "byteLength": 3208,
+          "sha256": "fe9622542dbc7ebff01f72064107cc24cd55e660287b259c6211278640db6102"
         },
         {
           "path": "apps/home/src/App.tsx",
@@ -495,7 +495,7 @@
       "title": "Documentation gates",
       "owner": "inshell.art repository automation",
       "reason": "Public package commands, local hooks, and upstream freshness enforcement.",
-      "groupSha256": "5e0cc37b56d4f54eeb2e768a92d592439e2e9944bb334611f2fea834bee549a0",
+      "groupSha256": "39402f3830a124261115b55cd25b4f48068facf795e0f63312d3cd0ca2e508c2",
       "files": [
         {
           "path": ".github/workflows/deploy-pages.yml",
@@ -524,8 +524,8 @@
         },
         {
           "path": "package.json",
-          "byteLength": 12450,
-          "sha256": "f696cf93e7b271905af851c5e02e67c78b23a577011647c11b2e501d3bfe7d22"
+          "byteLength": 12423,
+          "sha256": "d708ec2f9e4f40042a061a549d48a75caeda4426047eed30a2dfe58d49a2daa1"
         },
         {
           "path": "scripts/check-dependency-security.mjs",

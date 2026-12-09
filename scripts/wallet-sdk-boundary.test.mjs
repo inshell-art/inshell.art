@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { EventEmitter } from "node:events";
 import vm from "node:vm";
 import test from "node:test";
+import "./ws-compat.test.mjs";
 import ts from "typescript";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
