@@ -11,7 +11,7 @@
     "check": "pnpm docs:check",
     "upstreamCheck": "pnpm check:upstream-releases"
   },
-  "sourceTreeSha256": "67321a46bc0b18de9c4311ef8b68545909b491d275505f1022dd760d48d69877",
+  "sourceTreeSha256": "aa0f606926376447bedde86f830215f275a82d3bee32f5389637fb30f59d3a15",
   "groups": [
     {
       "id": "public-docs",
@@ -495,7 +495,7 @@
       "title": "Documentation gates",
       "owner": "inshell.art repository automation",
       "reason": "Public package commands, local hooks, and upstream freshness enforcement.",
-      "groupSha256": "2fc24b11a525c4d95c75b88e62dc613864da13bb93d8daa3493db7459e02b3d9",
+      "groupSha256": "53fc1cf97c60b5d9ee063b6f2834bfecf8857ec2248326f03ca22f218cf940a4",
       "files": [
         {
           "path": ".github/workflows/deploy-pages.yml",
@@ -524,8 +524,8 @@
         },
         {
           "path": "package.json",
-          "byteLength": 12679,
-          "sha256": "05f0b27bb2ac0e0fd9ae39b07347a797beb4edc232cc8e78a23d1203b5d48628"
+          "byteLength": 12731,
+          "sha256": "02128a52b2a0825b31c069453ccbbf6b947e959bce1b06ed976b61b5fb7559b7"
         },
         {
           "path": "scripts/check-dependency-security.mjs",
