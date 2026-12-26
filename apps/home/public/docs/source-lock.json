@@ -11,7 +11,7 @@
     "check": "pnpm docs:check",
     "upstreamCheck": "pnpm check:upstream-releases"
   },
-  "sourceTreeSha256": "aa0f606926376447bedde86f830215f275a82d3bee32f5389637fb30f59d3a15",
+  "sourceTreeSha256": "d189c7848fe7f9023ce833378d7eed43c1f40fb65f8fd95f7293c89cf192d1b6",
   "groups": [
     {
       "id": "public-docs",
@@ -72,7 +72,7 @@
       "title": "Home, $PATH, Pulse, WILL, and shared docs runtime",
       "owner": "inshell.art Home App",
       "reason": "Public copy, interaction, route, gallery, detail, pricing, and visualization behavior.",
-      "groupSha256": "7d4a88cea64ffc0cb329a20fd0cb0d8c394e78fc6cbb2805ec2eb37d2f959fa2",
+      "groupSha256": "b8968729fcadfbf73772cf933fe985f748c9afa93e4e8dff7ad175c3dd277fbd",
       "files": [
         {
           "path": "apps/home/index.html",
@@ -81,8 +81,8 @@
         },
         {
           "path": "apps/home/package.json",
-          "byteLength": 3208,
-          "sha256": "fe9622542dbc7ebff01f72064107cc24cd55e660287b259c6211278640db6102"
+          "byteLength": 3271,
+          "sha256": "c013eb925eba0d865ca5b04b50e9b44f8489801d1dd5ab58b3626600d49531c3"
         },
         {
           "path": "apps/home/src/App.tsx",
