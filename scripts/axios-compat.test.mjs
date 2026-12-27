@@ -15,9 +15,16 @@ const axios = require("axios");
 test("wallet SDK and Axios retry integration still import", () => {
   assert.equal(typeof require("./").CdpClient, "function");
   assert.equal(typeof require("axios-retry").default, "function");
-  assert.equal(axios.VERSION, "1.21.0");
+  assert.equal(axios.VERSION, "1.22.0");
   const retryRequire = createRequire(require.resolve("axios-retry"));
   assert.equal(retryRequire("axios"), axios);
+});
+
+test("wallet Axios preserves relative paths and query parameters with a root base URL", () => {
+  const client = axios.create({ baseURL: "/", allowAbsoluteUrls: false });
+  for (const url of ["v2/x402/discovery/resources", "/v2/x402/discovery/resources"]) {
+    assert.equal(client.getUri({ url, params: { limit: 1 } }), "/v2/x402/discovery/resources?limit=1");
+  }
 });
 
 test("CDP retries a transient GET once on recovery and does not retry a 400", async () => {
